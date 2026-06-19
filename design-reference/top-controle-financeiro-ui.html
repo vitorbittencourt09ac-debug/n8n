@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Top Apps de Controle Financeiro — Referência de Front-End (Dashboards)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,system-ui,sans-serif}
+  body{background:#0a0a0f;color:#e9e9f2;padding:46px 22px 90px}
+  header{max-width:1280px;margin:0 auto 38px;text-align:center}
+  header h1{font-size:32px;letter-spacing:-.6px}
+  header p{color:#9696ad;margin-top:12px;font-size:15.5px;max-width:760px;margin-inline:auto;line-height:1.6}
+  .grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:34px}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+
+  .item{background:#13131c;border:1px solid #232333;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+  .meta{padding:16px 20px;border-top:1px solid #232333}
+  .meta .top{display:flex;align-items:center;gap:10px}
+  .rank{font-size:11px;font-weight:800;color:#6f6f88;letter-spacing:1px}
+  .meta h2{font-size:18px}
+  .badge{margin-left:auto;font-size:10.5px;font-weight:700;color:#0a0a0f;padding:4px 10px;border-radius:999px}
+  .tag{font-size:12px;color:#9696ad;margin-top:4px}
+  .palette{display:flex;gap:6px;margin-top:10px}
+  .sw{width:20px;height:20px;border-radius:6px;border:1px solid rgba(255,255,255,.12)}
+  .notes{font-size:12.5px;color:#9696ad;line-height:1.55;margin-top:10px}
+
+  /* browser window */
+  .win{height:340px;display:flex;flex-direction:column}
+  .bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;flex:0 0 auto}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .dash{flex:1;padding:16px 18px;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+  .dlabel{font-size:10px;letter-spacing:1px;text-transform:uppercase;opacity:.55;font-weight:700}
+  .big{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1}
+  .sub{font-size:11px;opacity:.6;margin-top:4px}
+  .cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .mini{border-radius:12px;padding:11px 12px}
+  .mini .l{font-size:9px;opacity:.6;text-transform:uppercase;letter-spacing:.5px}
+  .mini .v{font-size:15px;font-weight:800;margin-top:3px}
+  .barrow{display:flex;align-items:center;gap:10px;font-size:11px;margin-top:7px}
+  .track{flex:1;height:6px;border-radius:99px;overflow:hidden}
+  .fill{height:100%;border-radius:99px}
+  .chart{flex:1;border-radius:12px;position:relative;overflow:hidden;min-height:80px}
+  svg{display:block;width:100%;height:100%}
+  .donut-wrap{display:flex;align-items:center;gap:16px}
+  .legend2{font-size:10.5px;display:flex;flex-direction:column;gap:5px}
+  .legend2 i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+  .footer{max-width:1280px;margin:46px auto 0;color:#9696ad;font-size:13px;line-height:1.7;border-top:1px solid #232333;padding-top:24px}
+  .footer a{color:#8fb7ff}
+  .chip{display:inline-block;background:#1c1c28;border:1px solid #2c2c3c;border-radius:8px;padding:3px 8px;font-size:11px;margin:3px 4px 0 0;color:#cfcfe0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Top Apps de Controle Financeiro — Referência de Dashboard</h1>
+  <p>Mini-dashboards recriando a linguagem visual dos apps de gestão financeira/patrimonial mais vendidos e elogiados.
+     Formato igual ao seu painel "Wealth Office". Inspeção livre (botão direito → Inspecionar) pra puxar cores e medidas.
+     <strong>Recriação de referência</strong>, não o código original.</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="footer">
+  <strong>Padrões de ouro nesses produtos (aplique no seu):</strong>
+  <span class="chip">Net worth / patrimônio em destaque no topo</span>
+  <span class="chip">Gráfico de evolução com área preenchida + gradiente</span>
+  <span class="chip">3–4 KPIs em cards (receita, despesa, saldo, poupança)</span>
+  <span class="chip">Donut de "saúde financeira" / alocação</span>
+  <span class="chip">Barras de categoria com cor por status (verde/amarelo/vermelho)</span>
+  <span class="chip">Sidebar com seções agrupadas</span>
+  <span class="chip">Card de insight/recomendação com destaque</span>
+  <br><br>
+  Seu painel já acerta muita coisa (dark + verde, net worth no topo, score de saúde, recomendação por IA). O que dá pra subir o nível, olhando esses líderes:
+  <em>tipografia tabular nos números, gráficos com gradiente mais suave (Copilot/Monarch), e cards com hierarquia de cor por status (YNAB).</em>
+</div>
+
+<script>
+const G="#2ec27e", R="#e5484d", Y="#f5a623";
+const apps=[
+ {rank:"#01 GLOBAL", name:"Monarch Money", price:"$99/ano", badge:"#f2c94c",
+  tag:"Dashboard patrimonial · planejamento p/ casais", style:"dark",
+  bg:"#14110f", panel:"#1f1a16", accent:"#e8835a", text:"#f4ece6",
+  palette:["#e8835a","#f2c94c","#1f1a16","#2ec27e","#f4ece6"],
+  notes:"DNA: dark quente (tons terrosos) + laranja, dashboard altamente customizável, gráficos suaves. Referência n°1 de UX no nicho.",
+  layout:"networth"},
+
+ {rank:"#02 GLOBAL", name:"Copilot Money", price:"$95/ano", badge:"#7c8cff",
+  tag:"Design-forward · iOS/macOS · IA de categorização", style:"dark",
+  bg:"#0e0e16", panel:"#181826", accent:"#7c8cff", text:"#ececff",
+  palette:["#7c8cff","#ff7eb6","#181826","#56d6a0","#ececff"],
+  notes:"DNA: o mais bonito do nicho — gradientes vibrantes, cores por categoria, animações. Tipografia impecável, muito respiro.",
+  layout:"categories"},
+
+ {rank:"#03 GLOBAL", name:"YNAB", price:"$109/ano", badge:"#3ac1e0",
+  tag:"Orçamento base-zero · 'cada real com função'", style:"light",
+  bg:"#f4f6f8", panel:"#ffffff", accent:"#2f7fe0", text:"#1f2d3d",
+  palette:["#2f7fe0","#3ac1e0","#ffffff","#2ec27e","#1f2d3d"],
+  notes:"DNA: claro e funcional, barras de categoria coloridas por status (verde=ok, amarelo=atenção, vermelho=estouro). Foco em ação.",
+  layout:"budget"},
+
+ {rank:"#04 GLOBAL", name:"Empower (Personal Capital)", price:"Grátis", badge:"#37c2a8",
+  tag:"Net worth + investimentos · foco patrimonial", style:"dark",
+  bg:"#0b1418", panel:"#0f1d22", accent:"#37c2a8", text:"#e6f4f1",
+  palette:["#37c2a8","#2f6bff","#0f1d22","#f5a623","#e6f4f1"],
+  notes:"DNA: o mais parecido com o seu — gestão de patrimônio, donut de alocação de ativos, net worth ao longo do tempo. Dark + teal.",
+  layout:"allocation"},
+
+ {rank:"#05 GLOBAL", name:"Rocket Money", price:"$6–12/mês", badge:"#1fd6a6",
+  tag:"Assinaturas + orçamento · verde sobre preto", style:"dark",
+  bg:"#06120e", panel:"#0c1d17", accent:"#1fd6a6", text:"#e3fff3",
+  palette:["#1fd6a6","#0c1d17","#06120e","#f5a623","#e3fff3"],
+  notes:"DNA: dark + verde menta neon, ótimo para cancelar assinaturas e ver gastos recorrentes. Estética bold e moderna.",
+  layout:"networth"},
+
+ {rank:"#06 GLOBAL", name:"Quicken Simplifi", price:"$48/ano", badge:"#a06bff",
+  tag:"Dashboard limpo · projeção de fluxo de caixa", style:"light",
+  bg:"#f6f4fb", panel:"#ffffff", accent:"#7b3ff2", text:"#2a2440",
+  palette:["#7b3ff2","#a06bff","#ffffff","#2ec27e","#2a2440"],
+  notes:"DNA: claro + roxo, foco em projeção de fluxo ('quanto sobra até o fim do mês'). Visual organizado e calmo.",
+  layout:"budget"},
+
+ {rank:"#07 BR", name:"Mobills", price:"Grátis / Premium", badge:"#4d7cff",
+  tag:"Líder Brasil · gráficos e categorias", style:"dark",
+  bg:"#0c0f1a", panel:"#141a2e", accent:"#4d7cff", text:"#e9eeff",
+  palette:["#4d7cff","#27c2c2","#141a2e","#2ec27e","#e9eeff"],
+  notes:"DNA: dark azulado, pizza de despesas por categoria, metas. O mais popular do Brasil em controle financeiro.",
+  layout:"allocation"},
+
+ {rank:"#08 BR", name:"Organizze", price:"Assinatura", badge:"#2ec27e",
+  tag:"Brasil · saldo consolidado multi-contas", style:"light",
+  bg:"#f3fbf7", panel:"#ffffff", accent:"#10b981", text:"#11332a",
+  palette:["#10b981","#34d399","#ffffff","#f5a623","#11332a"],
+  notes:"DNA: claro + verde, contas consolidadas, lançamentos do mês. Visual leve, amigável e direto.",
+  layout:"budget"},
+
+ {rank:"#09 GLOBAL", name:"Mint (clássico)", price:"Encerrado", badge:"#2ec27e",
+  tag:"Ícone do nicho · referência histórica de UX", style:"light",
+  bg:"#f0f7f4", panel:"#ffffff", accent:"#1ab96b", text:"#1c3a2e",
+  palette:["#1ab96b","#7ed957","#ffffff","#f5a623","#1c3a2e"],
+  notes:"DNA: verde clássico, barras de orçamento, alertas. Definiu o padrão que todos seguem até hoje.",
+  layout:"budget"},
+
+ {rank:"#10 GLOBAL", name:"Lunch Money / Origin", price:"$10/mês", badge:"#ffb84d",
+  tag:"Indie premium · net worth + multi-moeda", style:"dark",
+  bg:"#101015", panel:"#1a1a22", accent:"#ffb84d", text:"#f3efe8",
+  palette:["#ffb84d","#7c8cff","#1a1a22","#2ec27e","#f3efe8"],
+  notes:"DNA: dark + âmbar, foco em net worth, multi-moeda e cripto. Estética minimal 'indie premium', muito querida por nerds de finanças.",
+  layout:"networth"},
+];
+
+function areaChart(stroke){
+  const id="g"+Math.random().toString(36).slice(2,7);
+  return `<svg viewBox="0 0 300 90" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${stroke}" stop-opacity=".35"/>
+      <stop offset="1" stop-color="${stroke}" stop-opacity="0"/></linearGradient></defs>
+    <path d="M0,78 C40,72 70,60 110,52 C150,44 180,30 220,24 C250,19 280,12 300,8 L300,90 L0,90 Z" fill="url(#${id})"/>
+    <path d="M0,78 C40,72 70,60 110,52 C150,44 180,30 220,24 C250,19 280,12 300,8" fill="none" stroke="${stroke}" stroke-width="2.5"/>
+  </svg>`;
+}
+function donut(accent,sec,track){
+  const c=2*Math.PI*30;
+  return `<svg viewBox="0 0 80 80" style="width:78px;height:78px">
+    <circle cx="40" cy="40" r="30" fill="none" stroke="${track}" stroke-width="9"/>
+    <circle cx="40" cy="40" r="30" fill="none" stroke="${accent}" stroke-width="9" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${c*0.32}" transform="rotate(-90 40 40)"/>
+    <circle cx="40" cy="40" r="30" fill="none" stroke="${sec}" stroke-width="9"
+      stroke-dasharray="${c*0.22} ${c}" stroke-dashoffset="${-c*0.50}" transform="rotate(-90 40 40)"/>
+  </svg>`;
+}
+function bar(label,val,color,track){
+  return `<div class="barrow"><span style="width:78px">${label}</span>
+    <div class="track" style="background:${track}"><div class="fill" style="width:${val}%;background:${color}"></div></div>
+    <span style="width:30px;text-align:right;font-weight:700">${val}</span></div>`;
+}
+
+function layout(a){
+  const light=a.style==="light";
+  const track=light?"rgba(0,0,0,.08)":"rgba(255,255,255,.10)";
+  const miniBg=light?"#f3f4f7":"rgba(255,255,255,.05)";
+  if(a.layout==="networth"){
+    return `<div class="dlabel">Patrimônio líquido</div>
+      <div class="big" style="color:${a.accent}">R$ 1.887.160</div>
+      <div class="sub">+7,9% no ano · +0,6% no mês</div>
+      <div class="chart" style="background:${miniBg}">${areaChart(a.accent)}</div>
+      <div class="cards3">
+        ${mini("Receitas","R$ 4.647",G,miniBg)}${mini("Despesas","R$ 1.606",R,miniBg)}${mini("Poupança","65,4%",a.accent,miniBg)}
+      </div>`;
+  }
+  if(a.layout==="categories"){
+    const cats=[["Moradia",42,a.accent],["Mercado",26,"#ff7eb6"],["Lazer",18,"#56d6a0"],["Transporte",14,"#ffd166"]];
+    return `<div class="dlabel">Gastos do mês · por categoria</div>
+      <div class="big">R$ 1.606,00</div>
+      <div style="margin-top:6px">${cats.map(c=>bar(c[0],c[1],c[2],track)).join("")}</div>
+      <div class="cards3" style="margin-top:auto">
+        ${mini("Saldo","R$ 3.041",a.accent,miniBg)}${mini("Orçado","R$ 2.000","#56d6a0",miniBg)}${mini("Restante","R$ 394",Y,miniBg)}
+      </div>`;
+  }
+  if(a.layout==="budget"){
+    const cats=[["Moradia",62,G],["Alimentação",88,Y],["Lazer",110,R],["Transporte",45,G]];
+    return `<div class="dlabel">Orçamento do mês</div>
+      <div class="big">R$ 1.606 <span style="font-size:13px;opacity:.5;font-weight:600">/ R$ 2.000</span></div>
+      <div style="margin-top:8px">${cats.map(c=>bar(c[0],c[1],c[2],track)).join("")}</div>
+      <div class="cards3" style="margin-top:auto">
+        ${mini("Disponível","R$ 394",a.accent,miniBg)}${mini("Receita","R$ 4.647",G,miniBg)}${mini("Poupança","65%",a.accent,miniBg)}
+      </div>`;
+  }
+  // allocation
+  return `<div class="dlabel">Saúde financeira & alocação</div>
+    <div class="donut-wrap">
+      ${donut(a.accent,a.palette[3],track)}
+      <div class="legend2">
+        <span><i style="background:${a.accent}"></i>Investimentos · 46%</span>
+        <span><i style="background:${a.palette[3]}"></i>Reserva · 22%</span>
+        <span><i style="background:${track}"></i>Contas · 32%</span>
+        <div class="big" style="font-size:22px;margin-top:6px">Score 66<span style="font-size:11px;opacity:.5">/100</span></div>
+      </div>
+    </div>
+    <div style="margin-top:6px">${bar("Liquidez",72,Y,track)}${bar("Reserva",25,R,track)}${bar("Investir",92,G,track)}</div>`;
+}
+function mini(l,v,col,bg){return `<div class="mini" style="background:${bg}"><div class="l">${l}</div><div class="v" style="color:${col}">${v}</div></div>`;}
+
+document.getElementById("grid").innerHTML=apps.map(a=>{
+  const light=a.style==="light";
+  return `<div class="item">
+    <div class="win" style="background:${a.bg};color:${a.text}">
+      <div class="bar" style="background:${light?'#e9ebef':'#0d0d14'}">
+        <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+        <span style="font-size:11px;opacity:.55;margin-left:8px">${a.name.toLowerCase().replace(/[^a-z]/g,'')}.app</span>
+      </div>
+      <div class="dash" style="background:${a.panel}">${layout(a)}</div>
+    </div>
+    <div class="meta">
+      <div class="top"><span class="rank">${a.rank}</span><h2>${a.name}</h2>
+        <span class="badge" style="background:${a.badge}">${a.price}</span></div>
+      <div class="tag">${a.tag}</div>
+      <div class="palette">${a.palette.map(c=>`<div class="sw" style="background:${c}" title="${c}"></div>`).join("")}</div>
+      <div class="notes">${a.notes}</div>
+    </div>
+  </div>`;
+}).join("");
+</script>
+</body>
+</html>
