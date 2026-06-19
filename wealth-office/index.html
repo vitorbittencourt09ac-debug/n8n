@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wealth Office · Gestão Patrimonial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a120f; --bg-2:#0d1713; --surface:#121d18; --surface-2:#172620;
+    --border:rgba(255,255,255,.07); --border-2:rgba(255,255,255,.13);
+    --text:#e9efea; --text-2:#9bafa6; --text-3:#62756c;
+    --green:#43b083; --teal:#52909f; --gold:#cba85f; --gray:#7e8d87;
+    --red:#d9745f; --yellow:#d6a83f;
+    --green-soft:rgba(67,176,131,.13); --teal-soft:rgba(82,144,159,.13);
+    --gold-soft:rgba(203,168,95,.14); --red-soft:rgba(217,116,95,.14); --yellow-soft:rgba(214,168,63,.14);
+    --font-ui:'Schibsted Grotesk',system-ui,sans-serif; --font-mono:'IBM Plex Mono',monospace;
+    --ease:cubic-bezier(.4,0,.2,1);
+  }
+  [data-theme="light"]{
+    --bg:#eeece4; --bg-2:#e6e4db; --surface:#ffffff; --surface-2:#f6f4ed;
+    --border:rgba(22,40,33,.10); --border-2:rgba(22,40,33,.16);
+    --text:#16241e; --text-2:#566a61; --text-3:#8a978f;
+    --green:#1d855b; --teal:#2e6b7a; --gold:#9a7a36; --gray:#6f7d77;
+    --red:#bd533c; --yellow:#a87d20;
+    --green-soft:rgba(29,133,91,.10); --teal-soft:rgba(46,107,122,.10);
+    --gold-soft:rgba(154,122,54,.12); --red-soft:rgba(189,83,60,.12); --yellow-soft:rgba(168,125,32,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:var(--font-ui);color:var(--text);-webkit-font-smoothing:antialiased}
+  /* POLISH: todos os números mono ganham figuras tabulares (alinhamento perfeito, ar premium tipo Copilot) */
+  .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums lining-nums}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:8px}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;background:var(--border-2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:var(--gold);cursor:pointer;border:2px solid var(--surface);transition:transform .12s var(--ease)}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+  input[type=number],input[type=text]{font-family:var(--font-mono)}
+  @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* POLISH: cards com hover sutil + entrada suave (Monarch/Copilot feel) */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+  .card.hov:hover{border-color:var(--border-2);transform:translateY(-2px)}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;transition:border-color .2s var(--ease)}
+  .stat:hover{border-color:var(--border-2)}
+  .lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+  .sec-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+  .bar-track{height:8px;border-radius:6px;background:var(--bg-2);overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px;transition:width .8s var(--ease)}
+  #content>div{animation:fade .35s var(--ease)}
+  .navbtn{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-family:var(--font-ui);font-size:13.5px;transition:background .15s var(--ease),color .15s var(--ease)}
+  .navbtn:hover{background:var(--surface)}
+  .pillbtn{cursor:pointer;font-family:var(--font-ui);font-weight:600;transition:all .15s var(--ease)}
+  svg .dash-anim{transition:stroke-dasharray 1s var(--ease)}
+</style>
+</head>
+<body>
+<div id="root" style="display:flex;min-height:100vh"></div>
+
+<script>
+/* ============================================================
+   WEALTH OFFICE — recriação standalone (vanilla JS) do protótipo.
+   Mesma data/lógica do handoff; visual com polimento (números
+   tabulares, gradientes suaves, status colorido, micro-interações).
+   ============================================================ */
+const S = {
+  theme:'dark', active:'overview',
+  reserveMonths:6,
+  projAporte:1300, projRent:11, projRenda:3, projHorizon:10,
+  buyValue:500, buyMethod:'avista', buyParcelas:12,
+  messages:[], aiInput:'', aiLoading:false,
+};
+const set = (patch)=>{ Object.assign(S, typeof patch==='function'?patch(S):patch); render(); };
+
+/* ---------- helpers ---------- */
+const f  = n => n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const f1 = n => n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const COL  = {green:'var(--green)',yellow:'var(--yellow)',red:'var(--red)',teal:'var(--teal)',gold:'var(--gold)',gray:'var(--gray)'};
+const SOFT = {green:'var(--green-soft)',yellow:'var(--yellow-soft)',red:'var(--red-soft)',teal:'var(--teal-soft)',gold:'var(--gold-soft)'};
+const col  = c => COL[c]||'var(--text-2)';
+const soft = c => SOFT[c]||'var(--surface-2)';
+const esc  = s => String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+/* ---------- raw data ---------- */
+const DATA = {
+  contas:[
+    {banco:'C6 Bank · Invest', saldo:622.16, tipo:'Investimentos'},
+    {banco:'PicPay · Cofrinhos', saldo:2067.02, tipo:'Reserva / Cofrinhos'},
+  ],
+  dividas:[
+    {nome:'Faculdade', valor:1000, obs:'mensal · contínua', tipo:'fixo'},
+    {nome:'Parcela do PC', valor:300, obs:'até set/2026 · resta R$ 800', tipo:'temp'},
+    {nome:'Academia', valor:146, obs:'mensal · contínua', tipo:'fixo'},
+    {nome:'Claude Code', valor:110, obs:'mensal · contínua', tipo:'fixo'},
+    {nome:'Internet', valor:50, obs:'mensal · contínua', tipo:'fixo'},
+    {nome:'Transporte', valor:0, obs:'coberto pelo VT', tipo:'zero'},
+  ],
+  invest:[
+    {cat:'Renda Fixa', valor:492.55, rent:10.5, color:'#52909f'},
+    {cat:'Renda Variável', valor:129.61, rent:6.0, color:'#43b083'},
+  ],
+  patrim:[
+    {cat:'Cofrinho Turbinado (121% CDI)', valor:1001.70, color:'#52909f'},
+    {cat:'Reserva de emergência (110% CDI)', valor:1000.52, color:'#43b083'},
+    {cat:'Investimentos C6', valor:622.16, color:'#cba85f'},
+    {cat:'Cofrinho do Cartão (102% CDI)', valor:62.78, color:'#7e8d87'},
+  ],
+};
+
+/* ---------- chart builders ---------- */
+function buildLine(vals,w,h){
+  const pad=6, min=Math.min(...vals), max=Math.max(...vals), range=(max-min)||1;
+  const pts=vals.map((v,i)=>{const x=pad+i*(w-2*pad)/(vals.length-1); const y=h-pad-((v-min)/range)*(h-2*pad-10)-4; return [x,y];});
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=line+` L ${w-pad} ${h} L ${pad} ${h} Z`;
+  return {line,area,last:pts[pts.length-1]};
+}
+function donut(items,r,total){
+  const C=2*Math.PI*r; let cum=0;
+  return items.map(it=>{ const frac=it.value/total; const len=frac*C;
+    const seg={...it, pct:frac*100, dash:`${len.toFixed(2)} ${(C-len).toFixed(2)}`, offset:(-cum).toFixed(2)}; cum+=len; return seg; });
+}
+
+/* ---------- projection ---------- */
+function projArr(){
+  const r=S.projRent/100, g=S.projRenda/100;
+  let nw=1887.16, pmt=S.projAporte; const arr=[nw];
+  for(let y=1;y<=20;y++){ nw=nw*(1+r)+pmt*12; pmt=pmt*(1+g); arr.push(nw); }
+  return arr;
+}
+
+/* ---------- decision engine ---------- */
+function decision(){
+  const v=S.buyValue||0, method=S.buyMethod, parc=S.buyParcelas||1;
+  const surplus=3041, reserva=1000.52, reserveTarget=9636, nw=1887.16;
+  let impacts=[], score=0;
+  if(method==='avista'){
+    const after=reserva-v;
+    impacts.push({label:'Impacto no caixa',detail:'Saída única de R$ '+f(v),color:v>surplus*4?'red':v>surplus*2?'yellow':'green'});
+    impacts.push({label:'Impacto na reserva',detail:after<0?'Excede toda a reserva atual':after<reserveTarget?'Reduz a reserva abaixo da meta':'Reserva permanece saudável',color:after<reserveTarget*0.7?'red':after<reserveTarget?'yellow':'green'});
+    if(v>surplus*4)score+=2; else if(v>surplus*2)score+=1;
+    if(after<reserveTarget)score+=1; if(after<reserveTarget*0.7)score+=1;
+  } else {
+    const monthly=v/parc, pctS=monthly/surplus;
+    impacts.push({label:'Parcela mensal',detail:'R$ '+f(monthly)+' / mês',color:pctS>0.5?'red':pctS>0.25?'yellow':'green'});
+    impacts.push({label:'% do superávit',detail:Math.round(pctS*100)+'% do saldo mensal de R$ '+f(surplus),color:pctS>0.5?'red':pctS>0.25?'yellow':'green'});
+    if(pctS>0.5)score+=2; else if(pctS>0.25)score+=1;
+  }
+  impacts.push({label:'Impacto no patrimônio',detail:f1(v/nw*100)+'% do patrimônio líquido',color:v/nw>0.12?'yellow':'green'});
+  impacts.push({label:'Impacto nas metas',detail:score>=2?'Pode atrasar metas prioritárias':'Metas pouco afetadas',color:score>=2?'yellow':'green'});
+  let verdict;
+  if(score>=3) verdict={label:'Não comprar agora',color:'red',reason:'A compra compromete sua reserva e/ou caixa mensal de forma relevante. Reforce a liquidez e reavalie em alguns meses.'};
+  else if(score>=1) verdict={label:'Comprar com cautela',color:'yellow',reason:'A compra é viável, mas pressiona seu orçamento. Considere reduzir o valor, alongar o prazo ou aguardar reforçar a reserva.'};
+  else verdict={label:'Pode comprar',color:'green',reason:'A compra cabe confortavelmente no seu orçamento sem ameaçar reserva ou metas. Mantenha o ritmo de aportes.'};
+  return {...verdict, impacts};
+}
+
+/* ---------- assessor IA ---------- */
+function summary(){
+  const i=DATA.invest.map(x=>`${x.cat} R$ ${f(x.valor)} (${x.rent}% a.a.)`).join('; ');
+  return `Patrimônio bruto R$ 2.687,16; dívida de R$ 800 (parcela do PC, 0% de juros, encerra set/2026); patrimônio líquido R$ 1.887,16. Composição: Cofrinhos PicPay R$ 2.067,02 (Cofrinho Turbinado R$ 1.001,70 a 121% CDI; Reserva de emergência R$ 1.000,52 a 110% CDI; Cofrinho do Cartão R$ 62,78 a 102% CDI) + Investimentos C6 R$ 622,16 (Renda Fixa R$ 492,55; Renda Variável R$ 129,61). Reserva de emergência dedicada: R$ 1.000,52 (~10% da meta de 6 meses = R$ 9.636). RENDA MENSAL ~R$ 4.647 (DPE salário R$ 1.380 + Escritório ~R$ 1.267 + Renda extra R$ 2.000 que TERMINA em set/2026). DESPESAS FIXAS R$ 1.606/mês (Faculdade R$ 1.000; Parcela PC R$ 300 até set; Academia R$ 146; Claude Code R$ 110; Internet R$ 50). SALDO mensal R$ 3.041 (poupança ~65%); após set/2026 a renda cai para ~R$ 2.647 e o saldo para ~R$ 1.341. METAS (por prazo): viagem Santa Catarina (R$ 5.000 até dez/2026); reserva 6 meses (R$ 9.636 até jan/2027); carteira de investimentos (R$ 10.000 em 2028); moto R15 (R$ 23.000 ~jul/2028); independência financeira (R$ 1.000.000, longo prazo). Rentabilidade dos investimentos no mês: +0,64%. Investimentos detalhados — ${i}.`;
+}
+
+/* >>> CONECTE AQUI A SUA API DE LLM <<<
+   Por padrão tenta usar window.claude.complete (ambiente do protótipo).
+   Em produção, troque o corpo por um fetch ao seu endpoint server-side
+   (que injeta o mesmo system prompt + summary()).                       */
+async function llmComplete(prompt){
+  if (window.claude && window.claude.complete) return window.claude.complete({messages:[{role:'user',content:prompt}]});
+  // Fallback standalone (sem backend): resposta-guia.
+  await new Promise(r=>setTimeout(r,650));
+  return 'Para respostas reais da IA, conecte a função llmComplete() ao seu endpoint de LLM '
+       + '(ex.: a API da Anthropic via um backend que injeta o resumo dos seus dados).\n\n'
+       + 'Enquanto isso, um resumo determinístico:\n'
+       + '• Poupança forte (~65%, R$ 3.041/mês) — aproveite a janela até set/2026.\n'
+       + '• Prioridade 1: completar a reserva de 6 meses (R$ 9.636) — ~3 meses no ritmo atual.\n'
+       + '• Reserve a viagem (R$ 5.000 até dez/2026) num cofrinho dedicado (~R$ 700/mês).\n'
+       + '• Moto R15 só após a reserva, de preferência à vista.\n'
+       + '• Após set/2026 o saldo cai para ~R$ 1.341/mês — recalibre o orçamento.';
+}
+async function ask(text){
+  text=(text||'').trim();
+  if(!text || S.aiLoading) return;
+  set(s=>({messages:[...s.messages,{role:'user',text}],aiInput:'',aiLoading:true}));
+  const sys='Você é um assessor financeiro e patrimonial sênior, com tom executivo, objetivo e orientado à construção de patrimônio de longo prazo. Responda SEMPRE em português do Brasil, de forma estruturada e concisa (no máximo 6 tópicos curtos). Use os dados do cliente. Valores em reais.';
+  try{
+    const reply=await llmComplete(`${sys}\n\nDADOS DO CLIENTE:\n${summary()}\n\nPERGUNTA:\n${text}`);
+    set(s=>({messages:[...s.messages,{role:'assistant',text:reply}],aiLoading:false}));
+  }catch(e){
+    set(s=>({messages:[...s.messages,{role:'assistant',text:'Não consegui responder agora. Tente novamente em instantes.'}],aiLoading:false}));
+  }
+}
+
+/* ---------- nav / labels ---------- */
+const NAV=[
+  {title:'Panorama',items:[['overview','Visão Geral','green']]},
+  {title:'Balanço',items:[['contas','Contas Bancárias','teal'],['dividas','Dívidas','red'],['reserva','Reserva de Emergência','teal'],['invest','Investimentos','green'],['patrim','Patrimônio','gold']]},
+  {title:'Estratégia',items:[['metas','Metas Financeiras','gold'],['plano','Planejamento','teal'],['proj','Projeção Futura','gold'],['decisao','Central de Decisões','green'],['assessor','Meu Assessor IA','green']]},
+];
+const LABELS={
+  overview:['Visão Geral','Sua situação patrimonial consolidada'],
+  contas:['Contas Bancárias','Saldos e liquidez consolidados'],
+  dividas:['Dívidas & Compromissos Mensais','Parcelas e despesas fixas recorrentes'],
+  reserva:['Reserva de Emergência','Cobertura para imprevistos'],
+  invest:['Investimentos','Carteira, rentabilidade e alocação'],
+  patrim:['Patrimônio','Composição de ativos e passivos'],
+  metas:['Metas Financeiras','Objetivos e progresso'],
+  plano:['Planejamento Financeiro','Diagnóstico e recomendações'],
+  proj:['Projeção Futura','Simulação de crescimento patrimonial'],
+  decisao:['Central de Decisões','Avalie o impacto de uma compra'],
+  assessor:['Meu Assessor Financeiro','Insights gerados por IA'],
+};
+
+/* ---------- derived constants ---------- */
+const passivoBalance=800, despMes=1606, renda=4647;
+const patrimBrutoN=DATA.patrim.reduce((s,x)=>s+x.valor,0);
+const nwLiqN=patrimBrutoN-passivoBalance;
+
+/* ============================================================ SCREENS ============================================================ */
+const statCard=(lbl,val,color,sub)=>`<div class="stat"><div style="font-size:11.5px;color:var(--text-3)">${lbl}</div>
+  <div class="mono" style="font-size:25px;font-weight:600;margin-top:5px;${color?`color:${color}`:''}">${val}</div>${sub?`<div style="font-size:11px;color:var(--text-3);margin-top:2px">${sub}</div>`:''}</div>`;
+
+function screenOverview(){
+  const evol=[2210,2295,2360,2418,2470,2512,2548,2585,2612,2641,2667,2689.18];
+  const el=buildLine(evol,680,175);
+  const score=66, C58=2*Math.PI*58, scoreLen=score/100*C58;
+  const goalPct=(nwLiqN/1000000*100).toFixed(2).replace('.',',');
+  const factors=[
+    {label:'Liquidez',val:72,c:'yellow'},
+    {label:'Endividamento',val:90,c:'green'},
+    {label:'Reserva de emergência',val:25,c:'red'},
+    {label:'Capacidade de investimento',val:92,c:'green'},
+  ];
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:22px">
+      <div class="card hov" style="padding:26px;display:flex;flex-direction:column">
+        <div class="lbl">Patrimônio Líquido Atual</div>
+        <div class="mono" style="font-size:42px;font-weight:600;letter-spacing:-.02em;margin-top:6px">R$ ${f(nwLiqN)}</div>
+        <div style="display:flex;gap:22px;margin-top:14px;flex-wrap:wrap">
+          <div><div style="font-size:11px;color:var(--text-3)">Patrimônio Bruto</div><div class="mono" style="font-size:16px;font-weight:500;margin-top:2px">R$ ${f(patrimBrutoN)}</div></div>
+          <div><div style="font-size:11px;color:var(--text-3)">Crescimento mensal</div><div class="mono" style="font-size:16px;font-weight:500;margin-top:2px;color:var(--green)">+0,6%</div></div>
+          <div><div style="font-size:11px;color:var(--text-3)">Crescimento anual</div><div class="mono" style="font-size:16px;font-weight:500;margin-top:2px;color:var(--green)">+7,9%</div></div>
+        </div>
+        <div style="margin-top:auto;padding-top:20px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-bottom:7px"><span>Meta patrimonial · R$ ${f(1000000)}</span><span class="mono" style="color:var(--gold)">${goalPct}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${goalPct}%;background:linear-gradient(90deg,var(--green),var(--gold))"></div></div>
+        </div>
+      </div>
+      <div class="card" style="padding:22px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lbl">Evolução Patrimonial</div><div style="font-size:11px;color:var(--text-3)">12 meses · R$ mil</div></div>
+        <svg viewBox="0 0 680 175" preserveAspectRatio="none" style="width:100%;height:175px;margin-top:10px;overflow:visible">
+          <defs><linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--green)" stop-opacity=".30"/><stop offset="100%" stop-color="var(--green)" stop-opacity="0"/></linearGradient></defs>
+          <path d="${el.area}" fill="url(#evolGrad)"></path>
+          <path d="${el.line}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          <circle cx="${el.last[0].toFixed(1)}" cy="${el.last[1].toFixed(1)}" r="4" fill="var(--green)"></circle>
+          <circle cx="${el.last[0].toFixed(1)}" cy="${el.last[1].toFixed(1)}" r="8" fill="var(--green)" opacity=".18"></circle>
+        </svg>
+        <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);margin-top:4px"><span>jul</span><span>out</span><span>jan</span><span>abr</span><span>jun</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title" style="margin-bottom:12px">Fluxo Financeiro · Mês</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+        ${statCard('Receitas','R$ '+f(4647),'var(--green)')}
+        ${statCard('Despesas','R$ '+f(1606),'var(--red)')}
+        ${statCard('Saldo disponível','R$ '+f(3041),'')}
+        ${statCard('Taxa de poupança','65,4%','var(--gold)')}
+      </div>
+    </div>
+
+    <div class="card" style="padding:26px">
+      <div class="sec-title" style="margin-bottom:18px">Saúde Financeira</div>
+      <div style="display:grid;grid-template-columns:200px 1fr;gap:34px;align-items:center">
+        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+          <svg viewBox="0 0 150 150" style="width:170px;height:170px;transform:rotate(-90deg)">
+            <circle cx="75" cy="75" r="58" fill="none" stroke="var(--bg-2)" stroke-width="15"></circle>
+            <circle class="dash-anim" cx="75" cy="75" r="58" fill="none" stroke="var(--green)" stroke-width="15" stroke-linecap="round" stroke-dasharray="${scoreLen.toFixed(1)} ${C58.toFixed(1)}"></circle>
+          </svg>
+          <div style="position:absolute;text-align:center"><div class="mono" style="font-size:38px;font-weight:600">${score}</div><div style="font-size:11px;color:var(--text-3);letter-spacing:.05em">de 100 · Em evolução</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px 30px">
+          ${factors.map(h=>`<div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="color:var(--text-2)">${h.label}</span><span class="mono" style="font-weight:600;color:${col(h.c)}">${h.val}</span></div>
+            <div class="bar-track" style="height:6px"><div class="bar-fill" style="width:${h.val}%;background:${col(h.c)}"></div></div>
+          </div>`).join('')}
+        </div>
+      </div>
+      <div style="margin-top:20px;padding:16px 18px;background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;display:flex;gap:12px;align-items:flex-start">
+        <span class="mono" style="color:var(--gold);font-weight:600;font-size:12px;white-space:nowrap;margin-top:1px">RECOMENDAÇÃO</span>
+        <span style="font-size:13.5px;color:var(--text);line-height:1.5">Sua taxa de poupança é excelente (65% — sobram R$ 3.041/mês). Aproveite a janela até set/2026, enquanto a renda extra de R$ 2.000 ainda existe, para formar a reserva de emergência (hoje em ~10% da meta) e iniciar aportes regulares. Após setembro o saldo mensal cai para ~R$ 1.341 — planeje contando com isso.</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenContas(){
+  const contas=DATA.contas, total=contas.reduce((s,c)=>s+c.saldo,0);
+  const dot=['#43b083','#52909f','#cba85f','#6aa0b0','#7e8d87'];
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+      ${statCard('Saldo consolidado','R$ '+f(total),'var(--green)')}
+      ${statCard('Contas ativas',contas.length,'')}
+      ${statCard('Liquidez imediata',f1(total/despMes)+' meses','')}
+    </div>
+    <div class="card" style="overflow:hidden">
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:14px 24px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-3);font-weight:600;border-bottom:1px solid var(--border)"><span>Banco</span><span style="text-align:right">Saldo atual</span><span style="text-align:right">Tipo</span></div>
+      ${contas.map((c,i)=>`<div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:16px 24px;border-bottom:1px solid var(--border);align-items:center">
+        <span style="display:flex;align-items:center;gap:12px"><span style="width:9px;height:9px;border-radius:50%;background:${dot[i%dot.length]}"></span><span style="font-weight:500">${c.banco}</span></span>
+        <span class="mono" style="text-align:right;font-weight:500">R$ ${f(c.saldo)}</span>
+        <span style="text-align:right;font-size:12.5px;color:var(--text-2)">${c.tipo}</span>
+      </div>`).join('')}
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:16px 24px;align-items:center;background:var(--surface-2)"><span style="font-weight:600">Total</span><span class="mono" style="text-align:right;font-weight:600;color:var(--green)">R$ ${f(total)}</span><span></span></div>
+    </div>
+  </div>`;
+}
+
+function screenDividas(){
+  const dv=DATA.dividas, total=dv.reduce((s,d)=>s+d.valor,0), pos=total-300;
+  const pct=Math.round(total/renda*100), tone=pct<=40?'green':pct<=60?'yellow':'red';
+  const stLabel={green:'Saudável',yellow:'Atenção',red:'Crítico'}[tone];
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+      ${statCard('Compromisso mensal','R$ '+f(total),'')}
+      ${statCard('A partir de set/2026','R$ '+f(pos),'var(--green)','PC quitado')}
+      ${statCard('Comprometimento',pct+'%','','da renda mensal')}
+      <div class="stat" style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px">
+        <div style="font-size:11.5px;color:var(--text-3)">Situação</div>
+        <span style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:600;background:${soft(tone)};color:${col(tone)}"><span style="width:9px;height:9px;border-radius:50%;background:${col(tone)}"></span>${stLabel}</span>
+      </div>
+    </div>
+    <div class="card" style="overflow:hidden">
+      <div style="display:grid;grid-template-columns:1.6fr 1fr 1.5fr 40px;padding:14px 24px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);font-weight:600;border-bottom:1px solid var(--border)"><span>Compromisso</span><span style="text-align:right">Valor mensal</span><span style="padding-left:22px">Vigência</span><span></span></div>
+      ${dv.map(d=>`<div style="display:grid;grid-template-columns:1.6fr 1fr 1.5fr 40px;padding:15px 24px;border-bottom:1px solid var(--border);align-items:center;font-size:13.5px">
+        <span style="font-weight:500">${d.nome}</span>
+        <span class="mono" style="text-align:right;font-weight:600">R$ ${f(d.valor)}</span>
+        <span style="padding-left:22px;font-size:12.5px;color:var(--text-2)">${d.obs}</span>
+        <span style="display:flex;justify-content:center"><span style="width:10px;height:10px;border-radius:50%;background:${col(d.tipo==='temp'?'gold':d.tipo==='zero'?'gray':'green')}"></span></span>
+      </div>`).join('')}
+      <div style="display:grid;grid-template-columns:1.6fr 1fr 1.5fr 40px;padding:16px 24px;align-items:center;background:var(--surface-2)"><span style="font-weight:600">Total mensal</span><span class="mono" style="text-align:right;font-weight:600">R$ ${f(total)}</span><span></span><span></span></div>
+    </div>
+    <div style="padding:16px 18px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--text-2);line-height:1.55">Saldo devedor real — parcelas restantes do PC: <span class="mono" style="color:var(--text)">R$ ${f(passivoBalance)}</span>. É o único passivo com saldo que reduz seu patrimônio líquido; os demais são compromissos mensais recorrentes (fluxo de caixa), não dívidas com saldo a quitar.</div>
+  </div>`;
+}
+
+function screenReserva(){
+  const rm=S.reserveMonths, atual=1000.52, meta=despMes*rm, pct=Math.min(100,Math.round(atual/meta*100));
+  const C70=2*Math.PI*70, len=pct/100*C70;
+  const btns=[6,12,18].map(m=>{const on=rm===m;return `<button class="pillbtn" data-resmonths="${m}" style="flex:1;padding:9px 0;border-radius:9px;border:1px solid ${on?'var(--teal)':'var(--border-2)'};background:${on?'var(--teal-soft)':'transparent'};color:${on?'var(--teal)':'var(--text-2)'};font-size:12.5px">${m} meses</button>`;}).join('');
+  return `<div style="display:grid;grid-template-columns:320px 1fr;gap:22px">
+    <div class="card" style="padding:26px;display:flex;flex-direction:column;align-items:center">
+      <div style="display:flex;gap:8px;align-self:stretch;margin-bottom:20px">${btns}</div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 180 180" style="width:200px;height:200px;transform:rotate(-90deg)">
+          <circle cx="90" cy="90" r="70" fill="none" stroke="var(--bg-2)" stroke-width="18"></circle>
+          <circle class="dash-anim" cx="90" cy="90" r="70" fill="none" stroke="var(--teal)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${(C70-len).toFixed(1)}"></circle>
+        </svg>
+        <div style="position:absolute;text-align:center"><div class="mono" style="font-size:40px;font-weight:600;color:var(--teal)">${pct}%</div><div style="font-size:11px;color:var(--text-3)">da meta atingido</div></div>
+      </div>
+    </div>
+    <div class="card" style="padding:26px;display:flex;flex-direction:column;gap:18px">
+      <div class="sec-title">Reserva de Emergência — meta de ${rm} meses</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">
+        <div><div style="font-size:11.5px;color:var(--text-3)">Reserva atual</div><div class="mono" style="font-size:24px;font-weight:600;margin-top:4px;color:var(--teal)">R$ ${f(atual)}</div></div>
+        <div><div style="font-size:11.5px;color:var(--text-3)">Meta necessária</div><div class="mono" style="font-size:24px;font-weight:600;margin-top:4px">R$ ${f(meta)}</div></div>
+        <div><div style="font-size:11.5px;color:var(--text-3)">Falta acumular</div><div class="mono" style="font-size:24px;font-weight:600;margin-top:4px;color:var(--gold)">R$ ${f(Math.max(0,meta-atual))}</div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-bottom:8px"><span>Progresso</span><span class="mono">${pct}%</span></div>
+        <div class="bar-track" style="height:10px"><div class="bar-fill" style="width:${pct}%;background:linear-gradient(90deg,var(--teal),var(--green))"></div></div>
+      </div>
+      <div style="margin-top:auto;padding:16px 18px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:13.5px;color:var(--text-2);line-height:1.55">Sua reserva dedicada (Cofrinho PicPay a 110% do CDI) cobre ${f1(atual/despMes)} mês(es) das despesas estimadas. A meta de ${rm} meses exige R$ ${f(meta)}. Defina um aporte mensal automático para fechar esse intervalo — me informe sua renda e despesas reais para calibrar a meta.</div>
+    </div>
+  </div>`;
+}
+
+function screenInvest(){
+  const iv=DATA.invest, total=iv.reduce((s,x)=>s+x.valor,0);
+  const slices=donut(iv.map(x=>({value:x.valor,color:x.color})),70,total);
+  const rentMedia=f1(iv.reduce((s,x)=>s+x.rent*x.valor,0)/total);
+  return `<div style="display:grid;grid-template-columns:340px 1fr;gap:22px">
+    <div class="card" style="padding:26px;display:flex;flex-direction:column;align-items:center">
+      <div style="align-self:flex-start;font-size:11.5px;color:var(--text-3)">Total investido</div>
+      <div class="mono" style="align-self:flex-start;font-size:28px;font-weight:600;color:var(--green);margin-bottom:14px">R$ ${f(total)}</div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 180 180" style="width:210px;height:210px;transform:rotate(-90deg)">
+          ${slices.map(s=>`<circle cx="90" cy="90" r="70" fill="none" stroke="${s.color}" stroke-width="22" stroke-dasharray="${s.dash}" stroke-dashoffset="${s.offset}"></circle>`).join('')}
+        </svg>
+        <div style="position:absolute;text-align:center"><div class="mono" style="font-size:22px;font-weight:600;color:var(--green)">+${rentMedia}%</div><div style="font-size:11px;color:var(--text-3)">rent. média a.a.</div></div>
+      </div>
+    </div>
+    <div class="card" style="overflow:hidden">
+      <div style="display:grid;grid-template-columns:1.4fr 1fr .8fr .8fr;padding:14px 24px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);font-weight:600;border-bottom:1px solid var(--border)"><span>Categoria</span><span style="text-align:right">Valor</span><span style="text-align:right">Rent. a.a.</span><span style="text-align:right">Participação</span></div>
+      ${iv.map(r=>`<div style="display:grid;grid-template-columns:1.4fr 1fr .8fr .8fr;padding:13px 24px;border-bottom:1px solid var(--border);align-items:center;font-size:13px">
+        <span style="display:flex;align-items:center;gap:11px"><span style="width:9px;height:9px;border-radius:50%;background:${r.color}"></span>${r.cat}</span>
+        <span class="mono" style="text-align:right;font-weight:500">R$ ${f(r.valor)}</span>
+        <span class="mono" style="text-align:right;color:var(--green)">+${f1(r.rent)}%</span>
+        <span class="mono" style="text-align:right;color:var(--text-2)">${f1(r.valor/total*100)}%</span>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function screenPatrim(){
+  const pt=DATA.patrim, bruto=patrimBrutoN;
+  const slices=donut(pt.map(x=>({value:x.valor,color:x.color})),70,bruto);
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+      ${statCard('Patrimônio Bruto','R$ '+f(bruto),'')}
+      ${statCard('Passivos (saldo PC)','– R$ '+f(passivoBalance),'var(--red)')}
+      ${statCard('Patrimônio Líquido','R$ '+f(nwLiqN),'var(--green)')}
+    </div>
+    <div style="display:grid;grid-template-columns:340px 1fr;gap:22px">
+      <div class="card" style="padding:26px;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 180 180" style="width:230px;height:230px;transform:rotate(-90deg)">
+          ${slices.map(s=>`<circle cx="90" cy="90" r="70" fill="none" stroke="${s.color}" stroke-width="26" stroke-dasharray="${s.dash}" stroke-dashoffset="${s.offset}"></circle>`).join('')}
+        </svg>
+      </div>
+      <div class="card" style="padding:26px;display:flex;flex-direction:column;gap:14px;justify-content:center">
+        ${pt.map(r=>{const part=f1(r.valor/bruto*100);return `<div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><span style="display:flex;align-items:center;gap:11px;font-size:14px"><span style="width:10px;height:10px;border-radius:3px;background:${r.color}"></span>${r.cat}</span><span class="mono" style="font-size:14px;font-weight:600">R$ ${f(r.valor)} <span style="color:var(--text-3);font-weight:400">· ${part}%</span></span></div>
+          <div class="bar-track" style="height:6px"><div class="bar-fill" style="width:${part}%;background:${r.color}"></div></div>
+        </div>`;}).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenMetas(){
+  const metas=[
+    {nome:'Viagem Santa Catarina',alvo:5000,acum:0,prev:'dez/2026',c:'gold'},
+    {nome:'Reserva de emergência (6 meses)',alvo:9636,acum:1000.52,prev:'jan/2027',c:'teal'},
+    {nome:'Carteira de investimentos',alvo:10000,acum:622.16,prev:'2028',c:'green'},
+    {nome:'Moto R15',alvo:23000,acum:0,prev:'jul/2028',c:'teal'},
+    {nome:'Independência financeira',alvo:1000000,acum:2687.16,prev:'longo prazo',c:'gold'},
+  ];
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+    ${metas.map(m=>{const p=Math.round(m.acum/m.alvo*100);return `<div class="card hov" style="padding:24px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+        <div><div style="font-size:16px;font-weight:600">${m.nome}</div><div style="font-size:12px;color:var(--text-3);margin-top:3px">Previsão de conclusão · ${m.prev}</div></div>
+        <div class="mono" style="font-size:24px;font-weight:600;color:${col(m.c)}">${p}%</div>
+      </div>
+      <div class="bar-track" style="height:9px;margin-bottom:12px"><div class="bar-fill" style="width:${p}%;background:${col(m.c)}"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text-2)">Acumulado <span class="mono" style="color:var(--text)">R$ ${f(m.acum)}</span></span><span style="color:var(--text-2)">Meta <span class="mono" style="color:var(--text)">R$ ${f(m.alvo)}</span></span></div>
+    </div>`;}).join('')}
+  </div>`;
+}
+
+function screenPlano(){
+  const fortes=['Taxa de poupança excelente — ~65% da renda (sobram R$ 3.041/mês).','Custo fixo enxuto: R$ 1.606/mês.','Sem dívidas relevantes; parcela do PC encerra em set/2026.','Cofrinhos rendendo de 110% a 121% do CDI.'];
+  const fracos=['Reserva de emergência ainda em ~10% da meta de 6 meses.','Patrimônio total ainda baixo para gerar renda passiva.','Forte dependência da renda extra de R$ 2.000.'];
+  const riscos=['Renda extra de R$ 2.000 termina em set/2026 — saldo mensal cai para ~R$ 1.341.','Sem reserva formada, um imprevisto vira dívida cara.','Renda variável (R$ 129,61) já oscila negativo no mês.'];
+  const oport=['Janela até set/2026: direcionar o excedente para formar a reserva rapidamente.','Reserva de 6 meses (R$ 9.636) é alcançável em ~3 meses com o saldo atual.','Automatizar aportes garante consistência após a renda extra acabar.'];
+  const block=(title,c,sym,items)=>`<div class="card" style="padding:24px">
+    <div style="font-size:13px;font-weight:600;color:${col(c)};margin-bottom:14px;display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:${col(c)}"></span>${title}</div>
+    ${items.map(t=>`<div style="display:flex;gap:10px;padding:7px 0;font-size:13.5px;color:var(--text-2);line-height:1.45"><span style="color:${col(c)}">${sym}</span><span>${t}</span></div>`).join('')}
+  </div>`;
+  const recs=[
+    {prio:'Alta',c:'red',text:'Usar a janela até set/2026 (saldo de R$ 3.041/mês) para completar a reserva de 6 meses — R$ 9.636. É alcançável em ~3 meses.'},
+    {prio:'Alta',c:'gold',text:'Separar a viagem de Santa Catarina (R$ 5.000 até dez/2026): ~R$ 700/mês num cofrinho dedicado já cobre a meta.'},
+    {prio:'Média',c:'gold',text:'Só comprar a moto R15 (R$ 23.000) após a reserva formada — de preferência à vista, evitando juros.'},
+    {prio:'Média',c:'teal',text:'Automatizar aportes mensais nos cofrinhos de maior CDI (121% e 110%).'},
+    {prio:'Baixa',c:'teal',text:'Após set/2026, recalibrar o orçamento para o novo saldo de ~R$ 1.341/mês.'},
+  ];
+  const marcos=[
+    {label:'Viagem Santa Catarina',val:'Dez/2026',sub:'R$ 5.000 garantidos',c:'gold'},
+    {label:'Reserva de emergência',val:'Jan/2027',sub:'R$ 9.636 · 6 meses',c:'teal'},
+    {label:'Moto R15',val:'A partir de 2027',sub:'R$ 23.000 · após a reserva',c:'green'},
+  ];
+  const steps=[
+    {mes:'Jul–Ago/26',saldo:'3.041/mês',resv:'+2.208',viag:'+833',marco:'Janela da renda extra — aceleração máxima',c:'green'},
+    {mes:'Set/26',saldo:'3.141',resv:'+2.308',viag:'+833',marco:'Última parcela do PC · fim da renda extra',c:'gold'},
+    {mes:'Out–Nov/26',saldo:'1.341/mês',resv:'+508',viag:'+833',marco:'Novo orçamento: renda R$ 2.647 – gastos R$ 1.306',c:'teal'},
+    {mes:'Dez/26',saldo:'1.341',resv:'+506',viag:'+835',marco:'✓ Viagem Santa Catarina concluída — R$ 5.000',c:'gold'},
+    {mes:'Jan/27',saldo:'1.341',resv:'+387',viag:'—',marco:'✓ Reserva de 6 meses concluída — R$ 9.636',c:'teal'},
+    {mes:'Fev/27 →',saldo:'1.341/mês',resv:'—',viag:'—',marco:'100% direcionado à moto R15 e à carteira',c:'green'},
+  ];
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      ${block('Pontos Fortes','green','+',fortes)}
+      ${block('Pontos Fracos','red','–',fracos)}
+      ${block('Riscos','yellow','!',riscos)}
+      ${block('Oportunidades','teal','↗',oport)}
+    </div>
+    <div class="card" style="padding:26px">
+      <div class="sec-title" style="margin-bottom:16px">Recomendações priorizadas</div>
+      ${recs.map(r=>`<div style="display:flex;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--border)">
+        <span style="flex:none;width:78px;text-align:center;padding:5px 0;border-radius:7px;font-size:11px;font-weight:600;background:${soft(r.c)};color:${col(r.c)}">${r.prio}</span>
+        <span style="font-size:14px;line-height:1.45">${r.text}</span></div>`).join('')}
+    </div>
+    <div class="card" style="padding:26px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <div class="sec-title">Plano de sequência · mês a mês</div>
+        <div style="font-size:12px;color:var(--text-3)">Reserva → Viagem → Moto</div>
+      </div>
+      <div style="font-size:13.5px;color:var(--text-2);line-height:1.55;margin-bottom:20px;max-width:780px">Estratégia em três fases: primeiro blindar com a reserva de emergência, reservando em paralelo o necessário para a viagem de Santa Catarina, que tem prazo fixo (dez/2026). A moto R15 entra por último — idealmente à vista. As cifras assumem saldo cheio de R$ 3.041/mês até set/2026 e ~R$ 1.341/mês a partir de outubro, quando a renda extra de R$ 2.000 termina.</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px">
+        ${marcos.map(p=>`<div style="padding:16px 18px;border-radius:12px;background:${soft(p.c)};border:1px solid ${col(p.c)}">
+          <div style="font-size:11.5px;color:var(--text-3)">${p.label}</div>
+          <div style="font-size:17px;font-weight:700;margin-top:5px;color:${col(p.c)}">${p.val}</div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:3px">${p.sub}</div></div>`).join('')}
+      </div>
+      <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden">
+        <div style="display:grid;grid-template-columns:1fr .9fr .8fr .8fr 1.9fr;padding:12px 18px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3);font-weight:600;background:var(--surface-2)"><span>Período</span><span style="text-align:right">Saldo</span><span style="text-align:right">→ Reserva</span><span style="text-align:right">→ Viagem</span><span style="padding-left:14px">Marco</span></div>
+        ${steps.map(s=>`<div style="display:grid;grid-template-columns:1fr .9fr .8fr .8fr 1.9fr;padding:14px 18px;border-top:1px solid var(--border);align-items:center;font-size:13px">
+          <span style="font-weight:600">${s.mes}</span>
+          <span class="mono" style="text-align:right;color:var(--text-2)">R$ ${s.saldo}</span>
+          <span class="mono" style="text-align:right;color:var(--teal)">${s.resv}</span>
+          <span class="mono" style="text-align:right;color:var(--gold)">${s.viag}</span>
+          <span style="display:flex;align-items:center;gap:9px;padding-left:14px"><span style="width:7px;height:7px;border-radius:50%;flex:none;background:${col(s.c)}"></span><span style="color:var(--text-2);line-height:1.35">${s.marco}</span></span></div>`).join('')}
+      </div>
+      <div style="margin-top:16px;padding:16px 18px;background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;display:flex;gap:12px;align-items:flex-start">
+        <span class="mono" style="color:var(--gold);font-weight:600;font-size:11px;white-space:nowrap;margin-top:2px">ATENÇÃO</span>
+        <span style="font-size:13.5px;color:var(--text);line-height:1.5">A janela de alta poupança é curta: a renda extra acaba em set/2026. Concentre a reserva agora — depois de outubro cada meta passa a levar mais que o dobro do tempo para ser financiada.</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenProj(){
+  const arr=projArr(), pl=buildLine(arr,680,200), H=S.projHorizon;
+  const hb=[1,3,5,10,20].map(y=>{const on=H===y;return `<button class="pillbtn" data-horizon="${y}" style="padding:8px 14px;border-radius:9px;border:1px solid ${on?'var(--gold)':'var(--border-2)'};background:${on?'var(--gold-soft)':'transparent'};color:${on?'var(--gold)':'var(--text-2)'};font-family:var(--font-mono);font-size:12.5px">${y}a</button>`;}).join('');
+  const chips=[1,3,5,10,20].map(y=>{const on=H===y;return `<div style="padding:16px 14px;border-radius:12px;background:${on?'var(--gold-soft)':'var(--surface-2)'};border:1px solid ${on?'var(--gold)':'var(--border)'}">
+    <div style="font-size:12px;color:var(--text-3)">${y+(y===1?' ano':' anos')}</div>
+    <div class="mono" style="font-size:18px;font-weight:600;margin-top:6px;color:${on?'var(--gold)':'var(--text)'}">R$ ${f(arr[y])}</div></div>`;}).join('');
+  const slider=(lbl,val,id,minv,maxv,step,suffix)=>`<div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px"><span style="color:var(--text-2)">${lbl}</span><span class="mono" style="font-weight:600">${suffix==='R$'?'R$ '+f(val):f1(val)+'%'}</span></div>
+    <input type="range" min="${minv}" max="${maxv}" step="${step}" value="${val}" data-proj="${id}" style="width:100%"></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:22px">
+    <div class="card" style="padding:26px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">
+        <div><div class="lbl">Patrimônio projetado em ${H} anos</div><div class="mono" style="font-size:40px;font-weight:600;color:var(--green);margin-top:5px">R$ ${f(arr[H])}</div></div>
+        <div style="display:flex;gap:7px">${hb}</div>
+      </div>
+      <svg viewBox="0 0 680 200" preserveAspectRatio="none" style="width:100%;height:200px;margin-top:18px;overflow:visible">
+        <defs><linearGradient id="projGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--gold)" stop-opacity=".28"/><stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/></linearGradient></defs>
+        <path d="${pl.area}" fill="url(#projGrad)"></path>
+        <path d="${pl.line}" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);margin-top:2px"><span>hoje</span><span>5a</span><span>10a</span><span>15a</span><span>20a</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:320px 1fr;gap:22px">
+      <div class="card" style="padding:26px;display:flex;flex-direction:column;gap:22px">
+        <div class="sec-title">Premissas</div>
+        ${slider('Aporte mensal',S.projAporte,'projAporte',0,5000,50,'R$')}
+        ${slider('Rentabilidade a.a.',S.projRent,'projRent',0,25,0.5,'%')}
+        ${slider('Crescimento da renda a.a.',S.projRenda,'projRenda',0,15,0.5,'%')}
+      </div>
+      <div class="card" style="padding:26px">
+        <div class="sec-title" style="margin-bottom:16px">Marcos de projeção</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px">${chips}</div>
+        <div style="margin-top:18px;padding:16px 18px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:13.5px;color:var(--text-2);line-height:1.55">Mantendo aportes de R$ ${f(S.projAporte)}/mês a ${f1(S.projRent)}% a.a., seu patrimônio líquido projetado é de R$ ${f(arr[H])} em ${H} ${H===1?'ano':'anos'} — um avanço de R$ ${f(arr[H]-1887.16)} sobre hoje.</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenDecisao(){
+  const dec=decision();
+  const mb=[['avista','À vista'],['parcelado','Parcelado']].map(([id,label])=>{const on=S.buyMethod===id;return `<button class="pillbtn" data-method="${id}" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid ${on?'var(--green)':'var(--border-2)'};background:${on?'var(--green-soft)':'transparent'};color:${on?'var(--green)':'var(--text-2)'};font-size:13px">${label}</button>`;}).join('');
+  const parcela=S.buyMethod==='parcelado'?`<div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);margin-bottom:8px"><span>Parcelas</span><span class="mono">${S.buyParcelas}x</span></div>
+    <input type="range" min="1" max="48" step="1" value="${S.buyParcelas}" data-buyparcelas style="width:100%"></div>`:'';
+  return `<div style="display:grid;grid-template-columns:360px 1fr;gap:22px">
+    <div class="card" style="padding:26px;display:flex;flex-direction:column;gap:22px">
+      <div><div style="font-size:18px;font-weight:700">Posso comprar isso?</div><div style="font-size:13px;color:var(--text-2);margin-top:4px">Simule o impacto de uma compra no seu patrimônio.</div></div>
+      <div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">Valor da compra</div>
+        <div style="display:flex;align-items:center;gap:8px;background:var(--bg-2);border:1px solid var(--border-2);border-radius:10px;padding:10px 14px"><span class="mono" style="color:var(--text-3)">R$</span><input type="number" value="${S.buyValue}" data-buyvalue style="flex:1;background:none;border:none;outline:none;color:var(--text);font-size:18px;font-weight:600"></div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">Forma de pagamento</div>
+        <div style="display:flex;gap:8px">${mb}</div>
+      </div>
+      ${parcela}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div style="background:${soft(dec.color)};border:1px solid ${col(dec.color)};border-radius:16px;padding:26px;display:flex;align-items:center;gap:20px">
+        <div style="width:54px;height:54px;border-radius:50%;background:${col(dec.color)};flex:none"></div>
+        <div><div class="mono" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:${col(dec.color)};font-weight:600">Veredito</div><div style="font-size:26px;font-weight:700;color:var(--text);margin-top:2px">${dec.label}</div></div>
+      </div>
+      <div class="card" style="padding:24px">
+        <div class="sec-title" style="margin-bottom:16px">Análise de impacto</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          ${dec.impacts.map(i=>`<div style="padding:16px 18px;border-radius:12px;background:var(--surface-2);border-left:3px solid ${col(i.color)}">
+            <div style="font-size:12px;color:var(--text-3)">${i.label}</div>
+            <div style="font-size:14.5px;font-weight:500;margin-top:5px;line-height:1.4">${i.detail}</div></div>`).join('')}
+        </div>
+        <div style="margin-top:18px;font-size:13.5px;color:var(--text-2);line-height:1.55">${dec.reason}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenAssessor(){
+  const quick=[
+    ['Resumo da minha saúde financeira','Faça um diagnóstico executivo da minha saúde financeira em até 5 tópicos.'],
+    ['Onde estou desperdiçando dinheiro?','Aponte os principais desperdícios e custos que eu deveria cortar agora.'],
+    ['Como acelerar meu patrimônio?','Quais as 3 ações de maior impacto para crescer meu patrimônio nos próximos 5 anos?'],
+    ['Devo quitar dívidas ou investir?','Considerando minhas dívidas e investimentos, devo priorizar quitar dívidas ou investir?'],
+  ];
+  const empty=S.messages.length===0?`<div style="display:flex;flex-direction:column;gap:16px;margin:auto 0">
+    <div style="font-size:14px;color:var(--text-2);line-height:1.6;max-width:620px">Sou seu assessor patrimonial. Analiso seu patrimônio, dívidas, investimentos e metas para apontar oportunidades e riscos. Pergunte ou comece por aqui:</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:680px">
+      ${quick.map(([label,prompt])=>`<button class="pillbtn" data-prompt="${esc(prompt)}" style="text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:16px 18px;color:var(--text);font-weight:500;font-size:13.5px;line-height:1.4">${label}</button>`).join('')}
+    </div></div>`:'';
+  const bubbles=S.messages.map(m=>{const user=m.role==='user';
+    return `<div style="display:flex;justify-content:${user?'flex-end':'flex-start'}"><div style="max-width:78%;padding:13px 17px;border-radius:14px;font-size:13.8px;line-height:1.6;white-space:pre-wrap;${user?'background:var(--green);color:#fff;border-bottom-right-radius:4px':'background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-bottom-left-radius:4px'}">${esc(m.text)}</div></div>`;}).join('');
+  const typing=S.aiLoading?`<div style="display:flex;gap:6px;padding:4px 2px"><span style="width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:blink 1s infinite"></span><span style="width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:blink 1s infinite .2s"></span><span style="width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:blink 1s infinite .4s"></span></div>`:'';
+  return `<div style="display:grid;grid-template-columns:1fr;max-width:980px">
+    <div class="card" style="display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:520px;overflow:hidden">
+      <div style="padding:20px 26px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:13px">
+        <div class="mono" style="width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,var(--green),var(--teal));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600">IA</div>
+        <div><div style="font-weight:700;font-size:15px">Meu Assessor Financeiro</div><div style="font-size:12px;color:var(--text-3)">Análise dos seus dados em tempo real</div></div>
+      </div>
+      <div id="chatbody" style="flex:1;overflow-y:auto;padding:24px 26px;display:flex;flex-direction:column;gap:16px">${empty}${bubbles}${typing}</div>
+      <div style="padding:18px 26px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:center">
+        <input id="aiInput" type="text" value="${esc(S.aiInput)}" placeholder="Pergunte ao seu assessor…" style="flex:1;background:var(--bg-2);border:1px solid var(--border-2);border-radius:11px;padding:13px 16px;color:var(--text);font-family:var(--font-ui);font-size:14px;outline:none">
+        <button id="aiSend" class="pillbtn" style="background:var(--green);border:none;color:#fff;font-size:14px;padding:13px 22px;border-radius:11px">Enviar</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+const SCREENS={overview:screenOverview,contas:screenContas,dividas:screenDividas,reserva:screenReserva,invest:screenInvest,patrim:screenPatrim,metas:screenMetas,plano:screenPlano,proj:screenProj,decisao:screenDecisao,assessor:screenAssessor};
+
+/* ============================================================ SHELL + RENDER ============================================================ */
+function render(){
+  const root=document.getElementById('root');
+  const A=S.active, lab=LABELS[A]||['',''];
+  const nav=NAV.map(g=>`<div style="margin-top:14px">
+    <div style="font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--text-3);font-weight:600;padding:0 8px 8px">${g.title}</div>
+    ${g.items.map(([id,label,c])=>{const on=A===id;return `<button class="navbtn" data-nav="${id}" style="font-weight:${on?'600':'500'};color:${on?'var(--text)':'var(--text-2)'};background:${on?'var(--surface)':'transparent'}">
+      <span style="width:7px;height:7px;border-radius:50%;flex:none;background:${on?col(c):'var(--text-3)'}"></span><span>${label}</span></button>`;}).join('')}
+  </div>`).join('');
+
+  root.setAttribute('data-theme',S.theme);
+  root.style.color='var(--text)';
+  root.innerHTML=`
+    <aside style="width:252px;flex:none;background:var(--bg-2);border-right:1px solid var(--border);padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto">
+      <div style="display:flex;align-items:center;gap:11px;padding:4px 8px 20px">
+        <div class="mono" style="width:34px;height:34px;border-radius:9px;background:linear-gradient(140deg,var(--green),var(--teal));display:flex;align-items:center;justify-content:center;font-weight:600;color:#fff;font-size:15px">W</div>
+        <div style="line-height:1.15"><div style="font-weight:700;font-size:15px;letter-spacing:-.01em">Wealth Office</div><div style="font-size:11px;color:var(--text-3);letter-spacing:.04em">Gestão Patrimonial</div></div>
+      </div>
+      ${nav}
+      <div style="margin-top:auto;padding:14px 8px 4px;border-top:1px solid var(--border);font-size:11px;color:var(--text-3);line-height:1.5">Dados de exemplo.<br>Substitua pelos seus números reais.</div>
+    </aside>
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <header style="display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 34px;border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:5">
+        <div><div style="font-size:23px;font-weight:700;letter-spacing:-.02em">${lab[0]}</div><div style="font-size:13px;color:var(--text-2);margin-top:2px">${lab[1]}</div></div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="text-align:right;line-height:1.2"><div style="font-size:11px;color:var(--text-3);letter-spacing:.04em;text-transform:uppercase">Patrimônio Líquido</div><div class="mono" style="font-weight:600;font-size:16px;color:var(--green)">R$ ${f(nwLiqN)}</div></div>
+          <button id="themeBtn" class="pillbtn" style="display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border-2);color:var(--text-2);padding:9px 14px;border-radius:10px;font-size:12.5px">${S.theme==='dark'?'☼ Tema claro':'☾ Tema escuro'}</button>
+        </div>
+      </header>
+      <div id="content" style="padding:30px 34px 60px;overflow-x:hidden">${(SCREENS[A]||screenOverview)()}</div>
+    </main>`;
+  wire();
+}
+
+/* ---------- event wiring (delegation per render) ---------- */
+function wire(){
+  document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>set({active:b.dataset.nav}));
+  const tb=document.getElementById('themeBtn'); if(tb) tb.onclick=()=>set(s=>({theme:s.theme==='dark'?'light':'dark'}));
+  document.querySelectorAll('[data-resmonths]').forEach(b=>b.onclick=()=>set({reserveMonths:+b.dataset.resmonths}));
+  document.querySelectorAll('[data-horizon]').forEach(b=>b.onclick=()=>set({projHorizon:+b.dataset.horizon}));
+  document.querySelectorAll('[data-method]').forEach(b=>b.onclick=()=>set({buyMethod:b.dataset.method}));
+  document.querySelectorAll('[data-proj]').forEach(r=>r.oninput=()=>set({[r.dataset.proj]:+r.value}));
+  const bp=document.querySelector('[data-buyparcelas]'); if(bp) bp.oninput=()=>set({buyParcelas:+bp.value});
+  const bv=document.querySelector('[data-buyvalue]'); if(bv) bv.oninput=()=>{ S.buyValue=+bv.value||0; render(); const el=document.querySelector('[data-buyvalue]'); if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);} };
+  document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));
+  const ai=document.getElementById('aiInput');
+  if(ai){
+    ai.oninput=()=>{ S.aiInput=ai.value; };
+    ai.onkeydown=(e)=>{ if(e.key==='Enter'){ e.preventDefault(); ask(ai.value); } };
+  }
+  const send=document.getElementById('aiSend'); if(send) send.onclick=()=>ask(S.aiInput);
+  const cb=document.getElementById('chatbody'); if(cb) cb.scrollTop=cb.scrollHeight;
+}
+
+render();
+</script>
+</body>
+</html>
