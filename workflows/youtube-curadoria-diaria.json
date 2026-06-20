@@ -1,0 +1,190 @@
+{
+  "name": "Curadoria Diária YouTube — Low Ticket & Marketing Digital",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Agendamento Diário (7h BRT)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Roda de segunda a sexta às 07:00 BRT (10:00 UTC). Para incluir fins de semana use: 0 10 * * *"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst past72h = new Date(now.getTime() - 72 * 60 * 60 * 1000);\nconst publishedAfter = past72h.toISOString();\nconst today = now.toLocaleDateString('pt-BR', {\n  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'\n});\n\nconst keywords = [\n  'low ticket 2026',\n  'funil low ticket trafego pago',\n  'marketing digital 2026 estrategia',\n  'infoprodutos como vender 2026',\n  'inteligencia artificial marketing digital',\n  'copy para vendas digitais',\n  'lancamento perpetuo funil automatico',\n  'order bump upsell low ticket',\n  'trafego pago meta ads infoprodutos',\n  'tendencias mercado digital brasileiro'\n];\n\nreturn keywords.map((keyword, index) => ({\n  json: { keyword, index, publishedAfter, today }\n}));"
+      },
+      "id": "generate-keywords",
+      "name": "Gerar Palavras-Chave e Período",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "part", "value": "snippet" },
+            { "name": "q", "value": "={{ $json.keyword }}" },
+            { "name": "type", "value": "video" },
+            { "name": "order", "value": "date" },
+            { "name": "videoDuration", "value": "medium" },
+            { "name": "publishedAfter", "value": "={{ $json.publishedAfter }}" },
+            { "name": "maxResults", "value": "5" },
+            { "name": "relevanceLanguage", "value": "pt" },
+            { "name": "regionCode", "value": "BR" },
+            { "name": "key", "value": "={{ $vars.YOUTUBE_API_KEY }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "youtube-search",
+      "name": "Buscar no YouTube API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "notes": "Requer YOUTUBE_API_KEY configurada nas variáveis do n8n. Obter em: console.cloud.google.com → Habilitar YouTube Data API v3 → Credenciais → Chave de API"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\nconst videos = [];\nconst seenIds = new Set();\nlet today = '';\n\nfor (const item of allItems) {\n  const data = item.json;\n  if (!today && data.today) today = data.today;\n\n  if (!data.items || !Array.isArray(data.items)) continue;\n\n  for (const video of data.items) {\n    if (!video.id || !video.id.videoId) continue;\n    if (seenIds.has(video.id.videoId)) continue;\n    seenIds.add(video.id.videoId);\n\n    const snippet = video.snippet || {};\n    const publishedAt = snippet.publishedAt\n      ? new Date(snippet.publishedAt).toLocaleDateString('pt-BR')\n      : 'Data não disponível';\n\n    videos.push({\n      videoId: video.id.videoId,\n      title: snippet.title || 'Sem título',\n      channel: snippet.channelTitle || 'Canal desconhecido',\n      publishedAt,\n      description: (snippet.description || '').substring(0, 400),\n      url: 'https://www.youtube.com/watch?v=' + video.id.videoId,\n      thumbnail: (snippet.thumbnails && snippet.thumbnails.medium)\n        ? snippet.thumbnails.medium.url : ''\n    });\n  }\n}\n\nvideos.sort((a, b) => {\n  const toDate = s => {\n    const parts = s.split('/');\n    return new Date(parts[2] + '-' + parts[1] + '-' + parts[0]);\n  };\n  return toDate(b.publishedAt) - toDate(a.publishedAt);\n});\n\nreturn [{\n  json: {\n    videos: videos.slice(0, 30),\n    total: videos.length,\n    today: today || new Date().toLocaleDateString('pt-BR')\n  }\n}];"
+      },
+      "id": "aggregate-results",
+      "name": "Agregar e Deduplicar Resultados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { videos, today } = $json;\n\nconst listaVideos = videos.map((v, i) =>\n  (i + 1) + '. TITULO: ' + v.title + '\\n' +\n  '   CANAL: ' + v.channel + '\\n' +\n  '   DATA: ' + v.publishedAt + '\\n' +\n  '   URL: ' + v.url + '\\n' +\n  '   DESCRICAO: ' + v.description + '\\n'\n).join('\\n');\n\nconst prompt = `Você é um Estrategista Sênior de Crescimento Digital especializado em Low Ticket, Marketing Digital e Infoprodutos no mercado brasileiro.\\n\\nHoje é ${today}.\\n\\nAbaixo estão os vídeos encontrados no YouTube nas últimas 72 horas:\\n\\n${listaVideos}\\n\\nGere um relatório completo de curadoria em HTML formatado para e-mail profissional com:\\n\\n1. RESUMO GERAL DO MERCADO HOJE - quais temas estão em alta\\n2. TOP 8 VÍDEOS - título com link, canal, data, por que vale assistir, aplicação para low ticket, prioridade (Alta/Média/Baixa)\\n3. MELHORES INSIGHTS DO DIA - 5 aprendizados práticos\\n4. IDEIAS QUE EU PODERIA APLICAR - 5 ações concretas\\n5. ALERTA DE TENDÊNCIAS - Forte, emergente ou recorrente\\n6. RANKING DE PRIORIDADE - Top 5 vídeos justificados\\n7. CONCLUSÃO ESTRATÉGICA - O que está forte, o que estudar, qual oportunidade e qual ação executar hoje\\n\\nUse design profissional com cores #0f3460 (azul) e #e94560 (vermelho), cards, badges de prioridade. Seja específico, prático e focado no mercado brasileiro.`;\n\nreturn [{ json: { prompt, today } }];"
+      },
+      "id": "build-prompt",
+      "name": "Construir Prompt para IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-api-key", "value": "={{ $vars.ANTHROPIC_API_KEY }}" },
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\n  \"model\": \"claude-sonnet-4-6\",\n  \"max_tokens\": 8000,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.prompt) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "claude-api",
+      "name": "Claude IA — Gerar Curadoria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 300],
+      "notes": "Requer ANTHROPIC_API_KEY nas variáveis do n8n. Obtida em: console.anthropic.com → API Keys"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\nconst today = $('Construir Prompt para IA').first().json.today || new Date().toLocaleDateString('pt-BR');\n\nlet htmlContent = '';\n\nif (response.content && Array.isArray(response.content)) {\n  for (const block of response.content) {\n    if (block.type === 'text') {\n      htmlContent = block.text;\n      break;\n    }\n  }\n}\n\nif (!htmlContent) htmlContent = '<p>Erro ao gerar curadoria. Verifique os logs do workflow.</p>';\n\nif (!htmlContent.includes('<html')) {\n  htmlContent = '<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head><body>' + htmlContent + '</body></html>';\n}\n\nconst subject = '📊 Curadoria YouTube — Low Ticket & Marketing Digital | ' + today;\n\nreturn [{ json: { subject, htmlContent, today } }];"
+      },
+      "id": "prepare-email",
+      "name": "Extrair HTML e Preparar E-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "vitor.bittencourt09.ac@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.htmlContent }}",
+        "options": {}
+      },
+      "id": "send-gmail",
+      "name": "Enviar por Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1780, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail OAuth2"
+        }
+      },
+      "notes": "Autenticar com Google OAuth2 nas Credenciais do n8n."
+    },
+    {
+      "parameters": {
+        "jsCode": "const sentAt = new Date().toISOString();\nconsole.log('[Curadoria YouTube] E-mail enviado com sucesso em ' + sentAt);\nreturn [{ json: { status: 'success', sentAt, recipient: 'vitor.bittencourt09.ac@gmail.com' } }];"
+      },
+      "id": "log-success",
+      "name": "Log de Sucesso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Agendamento Diário (7h BRT)": {
+      "main": [[{ "node": "Gerar Palavras-Chave e Período", "type": "main", "index": 0 }]]
+    },
+    "Gerar Palavras-Chave e Período": {
+      "main": [[{ "node": "Buscar no YouTube API", "type": "main", "index": 0 }]]
+    },
+    "Buscar no YouTube API": {
+      "main": [[{ "node": "Agregar e Deduplicar Resultados", "type": "main", "index": 0 }]]
+    },
+    "Agregar e Deduplicar Resultados": {
+      "main": [[{ "node": "Construir Prompt para IA", "type": "main", "index": 0 }]]
+    },
+    "Construir Prompt para IA": {
+      "main": [[{ "node": "Claude IA — Gerar Curadoria", "type": "main", "index": 0 }]]
+    },
+    "Claude IA — Gerar Curadoria": {
+      "main": [[{ "node": "Extrair HTML e Preparar E-mail", "type": "main", "index": 0 }]]
+    },
+    "Extrair HTML e Preparar E-mail": {
+      "main": [[{ "node": "Enviar por Gmail", "type": "main", "index": 0 }]]
+    },
+    "Enviar por Gmail": {
+      "main": [[{ "node": "Log de Sucesso", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "meta": {
+    "templateId": "curadoria-youtube-low-ticket",
+    "description": "Curadoria diária automática de vídeos do YouTube sobre Low Ticket, Marketing Digital, Funis de Venda, Infoprodutos e IA. Pesquisa nas últimas 72h, processa com Claude IA e envia por Gmail às 7h BRT.",
+    "setupGuide": {
+      "step1": "Obter YouTube Data API v3 Key em console.cloud.google.com e salvar como variável YOUTUBE_API_KEY no n8n",
+      "step2": "Obter Anthropic API Key em console.anthropic.com e salvar como variável ANTHROPIC_API_KEY no n8n",
+      "step3": "Configurar credencial Gmail OAuth2 no n8n (Settings → Credentials → Gmail OAuth2)",
+      "step4": "Importar este arquivo JSON no n8n (Workflows → Import from file)",
+      "step5": "Ativar o workflow. Ele rodará automaticamente de segunda a sexta às 07:00 BRT"
+    }
+  },
+  "pinData": {}
+}
