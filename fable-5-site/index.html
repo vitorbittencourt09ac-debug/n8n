@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fable 5 — A primeira Mythos-class · Anthropic</title>
+  <meta name="description" content="Uma experiência interativa sobre o Claude Fable 5: o primeiro modelo da família Claude 5 e a estreia da classe Mythos, acima do Opus." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ═══════════ PRELOADER ═══════════ -->
+  <div class="preloader" id="preloader">
+    <div class="preloader__inner">
+      <div class="preloader__word" aria-hidden="true">fable</div>
+      <div class="preloader__count"><span id="preCount">00</span></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ CURSOR ═══════════ -->
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <div class="cursor__dot"></div>
+    <div class="cursor__ring"></div>
+    <div class="cursor__label" id="cursorLabel"></div>
+  </div>
+
+  <!-- ═══════════ PROGRESSO ═══════════ -->
+  <div class="progress" aria-hidden="true"><div class="progress__bar" id="progressBar"></div></div>
+
+  <!-- ═══════════ CANVAS WEBGL ═══════════ -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ═══════════ NAV ═══════════ -->
+  <header class="nav" id="nav">
+    <a href="#hero" class="nav__logo" data-magnetic>✦<span>Fable&nbsp;5</span></a>
+    <nav class="nav__links">
+      <a href="#manifesto" data-scramble>A tese</a>
+      <a href="#novidades" data-scramble>O que mudou</a>
+      <a href="#gemeos" data-scramble>Fable × Mythos</a>
+      <a href="#api" data-scramble>Na API</a>
+    </nav>
+    <a class="nav__cta" href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener" data-magnetic>Anúncio ↗</a>
+  </header>
+
+  <main>
+
+    <!-- ═══════════ HERO ═══════════ -->
+    <section class="hero" id="hero">
+      <p class="hero__eyebrow"><span class="hero__pulse"></span>Anthropic · Família Claude 5 · 2026</p>
+      <h1 class="hero__title" aria-label="Fable 5">
+        <span class="hero__line"><span class="hero__word" id="heroFable">FABLE</span></span>
+        <span class="hero__line hero__line--num"><span class="hero__word hero__word--italic" id="heroFive">cinco</span></span>
+      </h1>
+      <div class="hero__sub">
+        <p class="hero__lede">O primeiro modelo <em>Mythos-class</em> — um novo patamar de inteligência, acima do Opus. Toda história começa com uma fábula.</p>
+        <div class="hero__meta">
+          <span>id&nbsp;·&nbsp;<code>claude-fable-5</code></span>
+          <span>contexto&nbsp;·&nbsp;1M tokens</span>
+        </div>
+      </div>
+      <div class="hero__scroll" id="scrollHint">
+        <span class="hero__scroll-line"></span>
+        <span>role para ler a fábula</span>
+      </div>
+    </section>
+
+    <!-- ═══════════ MARQUEE ═══════════ -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee__track" id="marqueeTrack">
+        <span>Mythos-class&nbsp;✦&nbsp;1M de contexto&nbsp;✦&nbsp;128K de saída&nbsp;✦&nbsp;pensamento sempre ativo&nbsp;✦&nbsp;horizonte longo&nbsp;✦&nbsp;subagentes em paralelo&nbsp;✦&nbsp;</span>
+        <span>Mythos-class&nbsp;✦&nbsp;1M de contexto&nbsp;✦&nbsp;128K de saída&nbsp;✦&nbsp;pensamento sempre ativo&nbsp;✦&nbsp;horizonte longo&nbsp;✦&nbsp;subagentes em paralelo&nbsp;✦&nbsp;</span>
+      </div>
+    </div>
+
+    <!-- ═══════════ MANIFESTO ═══════════ -->
+    <section class="manifesto section" id="manifesto">
+      <p class="section__tag">01 · A tese</p>
+      <p class="manifesto__text" id="manifestoText">
+        Durante anos, a escada foi a mesma: Haiku, Sonnet, Opus. O Fable 5 inaugura um degrau acima de todos eles — a classe Mythos. Não é um Opus mais rápido, nem maior: é o modelo mais inteligente que a Anthropic já disponibilizou ao público, desenhado para o raciocínio mais exigente e para trabalho agêntico de longuíssimo horizonte.
+      </p>
+      <div class="manifesto__ladder" id="ladder">
+        <div class="ladder__step" data-h="28"><i></i><b>Haiku</b><small>veloz</small></div>
+        <div class="ladder__step" data-h="46"><i></i><b>Sonnet</b><small>equilíbrio</small></div>
+        <div class="ladder__step" data-h="66"><i></i><b>Opus</b><small>fronteira</small></div>
+        <div class="ladder__step ladder__step--mythos" data-h="100"><i></i><b>Mythos-class</b><small>Fable&nbsp;5 · Mythos&nbsp;5</small></div>
+      </div>
+    </section>
+
+    <!-- ═══════════ NÚMEROS ═══════════ -->
+    <section class="stats section">
+      <p class="section__tag">02 · Em números</p>
+      <div class="stats__grid">
+        <div class="stat" data-count="1" data-suffix="M">
+          <span class="stat__num">0<i>M</i></span>
+          <span class="stat__label">tokens de contexto — o máximo já é o padrão</span>
+        </div>
+        <div class="stat" data-count="128" data-suffix="K">
+          <span class="stat__num">0<i>K</i></span>
+          <span class="stat__label">tokens de saída por requisição</span>
+        </div>
+        <div class="stat" data-count="5" data-suffix="">
+          <span class="stat__num">0<i></i></span>
+          <span class="stat__label">níveis de esforço: low, medium, high, xhigh e max</span>
+        </div>
+        <div class="stat" data-count="30" data-suffix="d">
+          <span class="stat__num">0<i>d</i></span>
+          <span class="stat__label">retenção mínima de dados exigida — sem ZDR</span>
+        </div>
+      </div>
+      <p class="stats__price"><em>US$ 10</em> por milhão de tokens de entrada · <em>US$ 50</em> por milhão de saída</p>
+    </section>
+
+    <!-- ═══════════ O QUE MUDOU ═══════════ -->
+    <section class="features section" id="novidades">
+      <p class="section__tag">03 · O que mudou de verdade</p>
+      <h2 class="features__title"><span>Seis rupturas</span> <span class="features__title-it">em relação ao Opus</span></h2>
+
+      <div class="features__grid">
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 01</span>
+          <h3>O pensamento é sempre ativo</h3>
+          <p>Não existe mais desligar o raciocínio. O parâmetro <code>thinking</code> simplesmente se omite — <code>disabled</code> e <code>budget_tokens</code> retornam erro 400. O modelo decide sozinho quando e quanto pensar; você calibra a profundidade com <code>effort</code>.</p>
+        </article>
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 02</span>
+          <h3>O raciocínio bruto nunca sai</h3>
+          <p>A cadeia de pensamento crua jamais é retornada. Com <code>display: "summarized"</code> você recebe um resumo legível; no padrão (<code>omitted</code>), os blocos chegam vazios. A visibilidade muda — o pensamento (e a cobrança) não.</p>
+        </article>
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 03</span>
+          <h3>Recusa com rede de segurança</h3>
+          <p>Classificadores podem recusar um pedido (<code>stop_reason: "refusal"</code>) — inclusive falsos positivos em trabalho benigno. O antídoto: <em>fallbacks server-side</em>, que reexecutam a mesma chamada no Opus 4.8, com reprecificação automática.</p>
+        </article>
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 04</span>
+          <h3>Horizonte longuíssimo</h3>
+          <p>Uma única requisição pode rodar por muitos minutos: coletar contexto, construir, se autoverificar. Estado da arte em execução agêntica autônoma — refatorações inteiras e <em>runs</em> noturnos sem correção humana.</p>
+        </article>
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 05</span>
+          <h3>Delegação que funciona</h3>
+          <p>Subagentes paralelos deixaram de ser um risco a suprimir: o Fable 5 sustenta comunicação assíncrona com agentes de longa duração e melhora sensivelmente quando tem uma superfície de memória — até um simples arquivo <code>.md</code>.</p>
+        </article>
+        <article class="card" data-tilt>
+          <span class="card__num">✦ 06</span>
+          <h3>Menos receita, mais objetivo</h3>
+          <p>Prompts escritos para modelos antigos costumam ser prescritivos demais — e <em>pioram</em> o resultado. Declare o objetivo e as restrições; deixe os passos com o modelo. Ele também herda o tokenizador do Opus 4.8: contagens praticamente iguais.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ═══════════ FABLE × MYTHOS ═══════════ -->
+    <section class="twins section" id="gemeos">
+      <p class="section__tag">04 · Dois nomes, um modelo</p>
+      <h2 class="twins__title">A mesma mente,<br /><em>duas portas de entrada</em></h2>
+      <div class="twins__grid">
+        <div class="twin twin--fable">
+          <header><span class="twin__glyph">✦</span><h3>Fable 5</h3><code>claude-fable-5</code></header>
+          <ul>
+            <li>Disponível ao público em geral</li>
+            <li>Medidas adicionais de segurança para capacidades de uso dual</li>
+            <li>O modelo mais inteligente geralmente disponível</li>
+          </ul>
+        </div>
+        <div class="twins__equals" aria-hidden="true">=</div>
+        <div class="twin twin--mythos">
+          <header><span class="twin__glyph">◈</span><h3>Mythos 5</h3><code>claude-mythos-5</code></header>
+          <ul>
+            <li>Mesmo modelo subjacente, mesmo preço, mesma API</li>
+            <li>Sem as medidas adicionais de uso dual</li>
+            <li>Apenas organizações aprovadas — via Project Glasswing</li>
+          </ul>
+        </div>
+      </div>
+      <p class="twins__note">Fable e Mythos compartilham o mesmo modelo. A diferença é quem pode usar — e com quais salvaguardas.</p>
+    </section>
+
+    <!-- ═══════════ API ═══════════ -->
+    <section class="api section" id="api">
+      <p class="section__tag">05 · Na prática</p>
+      <h2 class="api__title">Três linhas para <em>começar</em></h2>
+      <div class="api__wrap">
+        <div class="code" id="codeBlock">
+          <div class="code__bar">
+            <span class="code__dots"><i></i><i></i><i></i></span>
+            <span class="code__file">fable.py</span>
+            <button class="code__copy" id="copyBtn" data-magnetic>copiar</button>
+          </div>
+          <pre class="code__body"><code><span class="code__line"><span class="tk-c"># pip install anthropic</span></span>
+<span class="code__line"><span class="tk-k">import</span> anthropic</span>
+<span class="code__line"></span>
+<span class="code__line">client = anthropic.Anthropic()</span>
+<span class="code__line"></span>
+<span class="code__line">response = client.beta.messages.create(</span>
+<span class="code__line">    model=<span class="tk-s">"claude-fable-5"</span>,          <span class="tk-c"># a Mythos-class</span></span>
+<span class="code__line">    max_tokens=<span class="tk-n">16000</span>,</span>
+<span class="code__line">    output_config={<span class="tk-s">"effort"</span>: <span class="tk-s">"high"</span>},  <span class="tk-c"># low → max</span></span>
+<span class="code__line">    betas=[<span class="tk-s">"server-side-fallback-2026-06-01"</span>],</span>
+<span class="code__line">    fallbacks=[{<span class="tk-s">"model"</span>: <span class="tk-s">"claude-opus-4-8"</span>}],</span>
+<span class="code__line">    messages=[{<span class="tk-s">"role"</span>: <span class="tk-s">"user"</span>, <span class="tk-s">"content"</span>: <span class="tk-s">"Era uma vez…"</span>}],</span>
+<span class="code__line">)</span></code></pre>
+        </div>
+        <ul class="api__notes">
+          <li><b>Sem <code>thinking</code>.</b> Nada de configurar orçamento de raciocínio — ele é sempre adaptativo.</li>
+          <li><b>Sem <code>temperature</code>.</b> Parâmetros de amostragem foram removidos; a direção vem do prompt.</li>
+          <li><b>Sem <em>prefill</em>.</b> Para forçar formato, use <code>output_config.format</code> com JSON Schema.</li>
+          <li><b>Com fallback.</b> Se os classificadores recusarem, o Opus 4.8 assume na mesma chamada.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═══════════ CTA ═══════════ -->
+    <section class="cta section">
+      <p class="cta__kicker">A fábula continua</p>
+      <h2 class="cta__title" id="ctaTitle">Era uma vez<br /><em>um modelo acima do Opus.</em></h2>
+      <a class="cta__btn" href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener" data-magnetic data-cursor="ler ↗">
+        <span>Ler o anúncio oficial</span>
+      </a>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <p>✦ Página conceitual, não-oficial — um estudo interativo sobre o Claude Fable 5.</p>
+    <p>Feita com <a href="https://gsap.com" target="_blank" rel="noopener">GSAP</a> + <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> · tipografia Fraunces &amp; Space Grotesk</p>
+  </footer>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/SplitText.min.js"></script>
+  <script src="vendor/ScrambleTextPlugin.min.js"></script>
+  <script src="vendor/three.iife.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
