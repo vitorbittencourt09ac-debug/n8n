@@ -36,3 +36,9 @@ export function donut(itens, raio, total) {
     return fatia;
   });
 }
+
+/** Barras verticais proporcionais — usado na tendência de gastos por mês. */
+export function barras(valores, altura = 90) {
+  const max = Math.max(...valores, 1);
+  return valores.map((v) => ({ valor: v, altura: Math.max(2, Math.round(v / max * altura)) }));
+}

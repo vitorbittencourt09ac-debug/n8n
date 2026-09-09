@@ -12,6 +12,7 @@ import { patrimonio, fluxo } from '../../shared/engine.js';
 
 import { telaPanorama } from './telas/panorama.js';
 import { telaContas, telaCompromissos, telaReserva, telaCarteira, telaPatrimonio } from './telas/balanco.js';
+import { telaLancamentos } from './telas/lancamentos.js';
 import { telaMetas, telaPlanejamento, telaProjecao, telaDecisao } from './telas/estrategia.js';
 import { telaAssessor } from './telas/assessor.js';
 import { telaDados } from './telas/dados.js';
@@ -20,6 +21,7 @@ import { telaDados } from './telas/dados.js';
 
 const NAV = [
   { grupo: 'Panorama', itens: [['panorama', 'Visão Geral', 'green']] },
+  { grupo: 'Dia a dia', itens: [['lancamentos', 'Lançamentos', 'green']] },
   { grupo: 'Balanço', itens: [
     ['contas', 'Contas', 'teal'], ['compromissos', 'Despesas & Dívidas', 'red'],
     ['reserva', 'Reserva de Emergência', 'teal'], ['carteira', 'Carteira', 'green'], ['patrimonio', 'Patrimônio', 'gold'],
@@ -33,6 +35,7 @@ const NAV = [
 
 const TITULOS = {
   panorama: ['Visão Geral', 'Sua situação patrimonial consolidada'],
+  lancamentos: ['Lançamentos', 'O que entrou e saiu de fato — orçamento contra realidade'],
   contas: ['Contas Bancárias', 'Saldos e liquidez consolidados'],
   compromissos: ['Despesas & Dívidas', 'Tudo que sai do seu caixa todo mês'],
   reserva: ['Reserva de Emergência', 'Sua cobertura para imprevistos'],
@@ -47,7 +50,7 @@ const TITULOS = {
 };
 
 const TELAS = {
-  panorama: telaPanorama, contas: telaContas, compromissos: telaCompromissos,
+  panorama: telaPanorama, lancamentos: telaLancamentos, contas: telaContas, compromissos: telaCompromissos,
   reserva: telaReserva, carteira: telaCarteira, patrimonio: telaPatrimonio,
   metas: telaMetas, planejamento: telaPlanejamento, projecao: telaProjecao,
   decisao: telaDecisao, assessor: telaAssessor, dados: telaDados,
@@ -129,6 +132,7 @@ function executarAcao(acao) {
     case 'horizonte': return setUI({ projHorizonte: Number(arg) });
     case 'compra-metodo': return setUI({ compraMetodo: arg });
     case 'aba-dados': return setUI({ abaDados: arg });
+    case 'mes-lanc': return setUI({ mesLancamentos: arg });
     case 'premissas': return formPremissas();
     case 'limpar-chat': return setUI({ mensagens: [] });
     case 'proj-reset': return setUI({ projAporte: null, projRent: null, projCrescimento: null });

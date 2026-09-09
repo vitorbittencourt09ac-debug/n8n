@@ -480,6 +480,140 @@ export function diagnostico(dados) {
   return { fortes, fracos, riscos, oportunidades, recomendacoes, score: s.score, faixa: s.faixa };
 }
 
+/* ---------------------------------------------------------- lançamentos --- */
+
+/* Lançamentos são o REALIZADO: o que de fato entrou e saiu. As despesas
+   recorrentes são o PLANEJADO. Os dois nunca se somam — se somassem, cada
+   conta de luz apareceria duas vezes. Eles se comparam, e é da diferença
+   entre os dois que sai a informação útil. */
+
+export const CATEGORIAS = [
+  'Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer',
+  'Vestuário', 'Assinaturas', 'Trabalho', 'Impostos', 'Dívidas', 'Presentes', 'Outros',
+];
+
+/** Posição canônica da categoria — define a ordem de atribuição de cor. */
+export const ordemCategoria = (nome) => {
+  const i = CATEGORIAS.indexOf(nome);
+  return i === -1 ? CATEGORIAS.length : i;
+};
+
+export const mesDaData = (data) => String(data || '').slice(0, 7);
+
+export function transacoesDoMes(dados, mes = mesAtual()) {
+  return (dados.transacoes || [])
+    .filter((t) => mesDaData(t.data) === mes)
+    .sort((a, b) => String(b.data).localeCompare(String(a.data)));
+}
+
+function agruparPorCategoria(transacoes) {
+  const mapa = new Map();
+  for (const t of transacoes) {
+    const chave = t.categoria || 'Sem categoria';
+    const atual = mapa.get(chave) || { categoria: chave, valor: 0, quantidade: 0 };
+    atual.valor += t.valor;
+    atual.quantidade += 1;
+    mapa.set(chave, atual);
+  }
+  const total = [...mapa.values()].reduce((s, c) => s + c.valor, 0);
+  return [...mapa.values()]
+    .map((c) => ({ ...c, participacao: total > 0 ? c.valor / total : 0 }))
+    .sort((a, b) => b.valor - a.valor);
+}
+
+export function resumoMes(dados, mes = mesAtual()) {
+  const transacoes = transacoesDoMes(dados, mes);
+  const entradas = transacoes.filter((t) => t.tipo === 'entrada').reduce((s, t) => s + t.valor, 0);
+  const saidas = transacoes.filter((t) => t.tipo === 'saida').reduce((s, t) => s + t.valor, 0);
+  return {
+    mes, entradas, saidas,
+    saldo: entradas - saidas,
+    quantidade: transacoes.length,
+    porCategoria: agruparPorCategoria(transacoes.filter((t) => t.tipo === 'saida')),
+    transacoes,
+  };
+}
+
+/**
+ * Compara o orçamento com a realidade do mês, categoria a categoria.
+ * O planejado vem das despesas recorrentes vigentes (mais as parcelas de
+ * dívida, que entram como 'Dívidas'); o realizado, dos lançamentos.
+ */
+export function planejadoVsRealizado(dados, mes = mesAtual()) {
+  const f = fluxo(dados, mes);
+  const r = resumoMes(dados, mes);
+
+  const planejadoPorCategoria = new Map();
+  const somar = (categoria, valor) => planejadoPorCategoria.set(categoria, (planejadoPorCategoria.get(categoria) || 0) + valor);
+  for (const d of f.detalhe.despesas) somar(d.categoria || 'Sem categoria', d.valor);
+  for (const p of f.detalhe.parcelas) somar('Dívidas', p.parcela);
+
+  const categorias = new Set([...planejadoPorCategoria.keys(), ...r.porCategoria.map((c) => c.categoria)]);
+  const linhas = [...categorias].map((categoria) => {
+    const planejado = planejadoPorCategoria.get(categoria) || 0;
+    const realizado = r.porCategoria.find((c) => c.categoria === categoria)?.valor || 0;
+    return {
+      categoria, planejado, realizado,
+      desvio: realizado - planejado,
+      desvioPct: planejado > 0 ? realizado / planejado - 1 : null,
+      naoOrcada: planejado === 0 && realizado > 0,
+    };
+  })
+    // Uma categoria sem plano e sem gasto não diz nada — ex.: transporte
+    // orçado em zero porque é coberto por vale-transporte.
+    .filter((l) => l.planejado > 0 || l.realizado > 0)
+    .sort((a, b) => b.realizado - a.realizado || b.planejado - a.planejado);
+
+  const superavitRealizado = r.entradas - r.saidas;
+  return {
+    mes,
+    planejado: { receita: f.receita, saidas: f.saidas, superavit: f.superavit },
+    realizado: { receita: r.entradas, saidas: r.saidas, superavit: superavitRealizado },
+    desvio: { receita: r.entradas - f.receita, saidas: r.saidas - f.saidas, superavit: superavitRealizado - f.superavit },
+    linhas,
+    naoOrcado: linhas.filter((l) => l.naoOrcada).reduce((s, l) => s + l.realizado, 0),
+    temLancamentos: r.quantidade > 0,
+  };
+}
+
+/**
+ * Série dos últimos meses e desvio do mês corrente frente à própria média.
+ * O mês em curso fica de fora da média — ainda está incompleto e puxaria
+ * a referência para baixo todo dia 2.
+ */
+export function tendenciaGastos(dados, { meses = 6, ate = mesAtual() } = {}) {
+  const serie = [];
+  for (let i = meses - 1; i >= 0; i--) {
+    const mes = somaMeses(ate, -i);
+    const r = resumoMes(dados, mes);
+    serie.push({ mes, entradas: r.entradas, saidas: r.saidas, saldo: r.saldo, quantidade: r.quantidade });
+  }
+
+  const anteriores = serie.slice(0, -1).filter((x) => x.quantidade > 0);
+  const mediaSaidas = anteriores.length ? anteriores.reduce((s, x) => s + x.saidas, 0) / anteriores.length : 0;
+
+  const acumulado = new Map();
+  for (const x of anteriores) {
+    for (const c of resumoMes(dados, x.mes).porCategoria) {
+      acumulado.set(c.categoria, (acumulado.get(c.categoria) || 0) + c.valor);
+    }
+  }
+  const mediaPorCategoria = [...acumulado.entries()]
+    .map(([categoria, total]) => ({ categoria, media: total / anteriores.length }))
+    .sort((a, b) => b.media - a.media);
+
+  const atual = resumoMes(dados, ate);
+  const desvios = atual.porCategoria.map((c) => {
+    const referencia = mediaPorCategoria.find((x) => x.categoria === c.categoria)?.media ?? null;
+    return {
+      categoria: c.categoria, valor: c.valor, media: referencia,
+      desvioPct: referencia > 0 ? c.valor / referencia - 1 : null,
+    };
+  });
+
+  return { serie, mediaSaidas, mediaPorCategoria, desvios, mesesComDados: anteriores.length };
+}
+
 /* -------------------------------------------- panorama (contexto da IA) --- */
 
 /** Snapshot completo e enxuto — é o que o assessor de IA recebe como fato. */
@@ -490,8 +624,23 @@ export function panorama(dados) {
   const s = saude(dados);
   const plano = simularPlano(dados);
 
+  const comparativo = planejadoVsRealizado(dados);
+  const tendencia = tendenciaGastos(dados);
+
   return {
     mesReferencia: f.mes,
+    gastosRealizados: comparativo.temLancamentos ? {
+      aviso: 'Estes são os lançamentos que o usuário registrou no mês corrente, que pode estar incompleto. O fluxo planejado acima é o orçamento; estes são os gastos de fato.',
+      entradas: comparativo.realizado.receita,
+      saidas: comparativo.realizado.saidas,
+      superavitRealizado: comparativo.realizado.superavit,
+      desvioDoPlanejado: comparativo.desvio.superavit,
+      gastoNaoOrcado: comparativo.naoOrcado,
+      porCategoria: comparativo.linhas.map((l) => ({ categoria: l.categoria, planejado: l.planejado, realizado: l.realizado, desvio: l.desvio })),
+      mediaMensalDeSaidas: tendencia.mediaSaidas,
+      mesesComHistorico: tendencia.mesesComDados,
+      categoriasAcimaDaMedia: tendencia.desvios.filter((x) => x.desvioPct > 0.2).map((x) => ({ categoria: x.categoria, valor: x.valor, media: x.media })),
+    } : { aviso: 'O usuário ainda não registrou lançamentos. Toda a análise abaixo é sobre o orçamento planejado, não sobre gastos realizados.' },
     fluxoMensal: {
       receita: f.receita, despesas: f.despesas, parcelas: f.parcelas,
       superavit: f.superavit, taxaPoupanca: f.taxaPoupanca,

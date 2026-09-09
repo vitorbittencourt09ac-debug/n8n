@@ -4,10 +4,14 @@
    usado no primeiro acesso (ou ao clicar em "restaurar dados iniciais").
    ========================================================================== */
 
-export const VERSAO_DADOS = 2;
+export const VERSAO_DADOS = 3;
 
 export const seed = {
   versao: VERSAO_DADOS,
+
+  // Lançamentos do dia a dia — o que de fato entrou e saiu. Começa vazio:
+  // o orçamento acima é o plano, isto aqui é a realidade que você registra.
+  transacoes: [],
 
   perfil: {
     nome: 'Vitor',

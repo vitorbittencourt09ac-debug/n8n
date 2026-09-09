@@ -4,7 +4,7 @@ import { getDados } from '../store.js';
 import { brl, num, num1, pct, esc, cor, suave } from '../format.js';
 import { cartaoStat, tituloSecao, barra, aviso, anel, nota } from '../ui.js';
 import { linha as linhaGrafico } from '../charts.js';
-import { fluxo, patrimonio, saude, diagnostico, mesLabel, eventosDoMes, somaMeses, mesAtual } from '../../../shared/engine.js';
+import { fluxo, patrimonio, saude, diagnostico, mesLabel, eventosDoMes, somaMeses, mesAtual, resumoMes } from '../../../shared/engine.js';
 
 export function telaPanorama() {
   const d = getDados();
@@ -12,6 +12,8 @@ export function telaPanorama() {
   const p = patrimonio(d);
   const s = saude(d);
   const diag = diagnostico(d);
+  // Quando há lançamentos, a Visão Geral mostra o plano E o que de fato ocorreu.
+  const real = resumoMes(d);
 
   const hist = (d.historico || []).slice(-12);
   const serie = hist.map((h) => h.patrimonio);
@@ -82,11 +84,13 @@ export function telaPanorama() {
     </div>
 
     <div>
-      ${tituloSecao(`Fluxo Financeiro · ${mesLabel(f.mes)}`)}
+      ${tituloSecao(`Fluxo Financeiro · ${mesLabel(f.mes)}`, real.quantidade
+        ? `<span style="font-size:12px;color:var(--text-3)">valores do orçamento · ${real.quantidade} lançamento(s) registrados no mês</span>`
+        : '')}
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:12px">
-        ${cartaoStat('Receitas', brl(f.receita), 'var(--green)', `${f.detalhe.rendas.length} fonte(s)`)}
-        ${cartaoStat('Despesas e parcelas', brl(f.saidas), 'var(--red)', `${f.detalhe.despesas.length} despesa(s) + ${f.detalhe.parcelas.length} parcela(s)`)}
-        ${cartaoStat('Saldo disponível', brl(f.superavit), f.superavit >= 0 ? '' : 'var(--red)')}
+        ${cartaoStat('Receitas', brl(f.receita), 'var(--green)', real.quantidade ? `realizado ${brl(real.entradas)}` : `${f.detalhe.rendas.length} fonte(s)`)}
+        ${cartaoStat('Despesas e parcelas', brl(f.saidas), 'var(--red)', real.quantidade ? `realizado ${brl(real.saidas)}` : `${f.detalhe.despesas.length} despesa(s) + ${f.detalhe.parcelas.length} parcela(s)`)}
+        ${cartaoStat('Saldo disponível', brl(f.superavit), f.superavit >= 0 ? '' : 'var(--red)', real.quantidade ? `realizado ${brl(real.saldo)}` : '')}
         ${cartaoStat('Taxa de poupança', pct(f.taxaPoupanca, 1), f.taxaPoupanca >= 0.2 ? 'var(--gold)' : 'var(--red)')}
       </div>
     </div>

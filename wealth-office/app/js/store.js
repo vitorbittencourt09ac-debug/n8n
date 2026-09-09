@@ -92,6 +92,7 @@ export const ui = {
   carregandoIA: false,
   iaDisponivel: null,
   abaDados: 'rendas',
+  mesLancamentos: null,        // null = mês corrente
 };
 
 try {

@@ -63,6 +63,7 @@ Aqui o Claude recebe **ferramentas**, não números:
 | `projetar_patrimonio` | juros compostos com aportes, já corrigido pela inflação |
 | `simular_plano_de_metas` | alocação mês a mês do superávit entre as metas |
 | `calcular_aporte_para_meta` | quanto aportar por mês, ou em quanto tempo chega |
+| `resumo_de_gastos` | gastos realizados do mês, contra o orçamento e contra a própria média |
 | `taxas_de_mercado` | Selic, CDI e IPCA em tempo real na API do Banco Central |
 
 A conta é feita pelo código, sempre certa. O raciocínio, a priorização e a
@@ -96,8 +97,37 @@ recomendação já nasce sabendo disso.
   prazos e prioridades, e diz quando cada meta fecha de verdade
 - **Central de decisões** — avalia uma compra pelo *impacto marginal*: quanto ela
   consome da reserva, quantos meses de superávit custa e quanto atrasa as metas
+- **Lançamentos** — o realizado do dia a dia, comparado ao orçamento categoria a
+  categoria, com desvio de cada uma frente à própria média histórica
+
+### Orçamento e realidade são coisas separadas
+
+As **despesas recorrentes** são o *plano*: aluguel, faculdade, academia — o que
+você sabe que vai sair. Os **lançamentos** são o *realizado*: o mercado de terça,
+o Uber de ontem.
+
+Os dois nunca se somam. Se somassem, cada conta de luz apareceria duas vezes e o
+orçamento pareceria o dobro do que é. Eles se comparam — e a diferença entre os
+dois é a informação que interessa: qual categoria estourou, quanto você gastou em
+coisas que nem estavam previstas, e se este mês foge da sua própria média.
+
+O fluxo que alimenta projeções e metas continua sendo o planejado; lançamento não
+altera projeção. Isso é deliberado: um mês atípico não deve reescrever o seu
+plano de dez anos.
 
 ---
+
+### Cor nos gráficos
+
+A paleta de categorias é a paleta categórica documentada, validada por script
+para daltonismo (protanopia e deuteranopia) contra as duas superfícies do app,
+clara e escura. Dela foram removidos o **vermelho**, o **verde** e o **laranja**:
+nesta interface vermelho quer dizer "estourou o orçamento" e verde quer dizer
+"dentro do plano", e uma categoria não pode se parecer com um veredito.
+
+As cores saem em ordem canônica fixa e nunca ciclam — "Alimentação" não troca de
+cor porque num mês gastou-se mais com ela. Acima de cinco categorias, o restante
+vira "Outras" em cinza neutro.
 
 ## Limites conhecidos
 
@@ -106,6 +136,8 @@ recomendação já nasce sabendo disso.
 - As taxas do Banco Central dependem de acesso à internet; sem ele, a ferramenta
   devolve erro e o assessor é instruído a dizer que não conseguiu verificar.
 - Não há login nem multiusuário: é um app de uma pessoa, rodando na sua máquina.
+- Lançamentos são digitados à mão. Não há importação de extrato nem Open Finance —
+  é o próximo passo natural, e o modelo de dados já comporta.
 
 ## Escopo do assessor
 

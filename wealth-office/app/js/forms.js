@@ -37,6 +37,10 @@ function campoHTML(campo, valor) {
       <span>${esc(campo.textoCheck || campo.label)}</span></label>`;
   }
 
+  if (campo.tipo === 'data') {
+    return `<input type="date" id="${id}" data-campo="${campo.chave}" value="${esc(valor ?? '')}" style="${base};font-family:var(--font-mono)">`;
+  }
+
   if (campo.tipo === 'mes') {
     return `<input type="month" id="${id}" data-campo="${campo.chave}" value="${esc(valor ?? '')}" style="${base};font-family:var(--font-mono)">`;
   }

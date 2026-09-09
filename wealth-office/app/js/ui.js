@@ -1,6 +1,7 @@
 /* Blocos visuais reutilizados por todas as telas. */
 
 import { esc, cor, suave } from './format.js';
+import { ordemCategoria } from '../../shared/engine.js';
 
 export const cartaoStat = (rotulo, valor, corValor, sub) => `
   <div class="stat">
@@ -87,3 +88,44 @@ export const deslizante = (rotulo, valor, acao, min, max, passo, formatar) => `
     </div>
     <input type="range" min="${min}" max="${max}" step="${passo}" value="${valor}" data-deslizante="${acao}" style="width:100%">
   </div>`;
+
+/**
+ * Atribui cor por IDENTIDADE da categoria, não por posição no ranking: as
+ * cores saem na ordem canônica de CATEGORIAS, então "Alimentação" não troca
+ * de cor só porque num mês gastou-se mais com ela. Acima de `max` categorias
+ * o restante vira "Outras" em cinza neutro — a paleta tem 5 slots e não cicla.
+ */
+export function paletaDeCategorias(itens, max = 5) {
+  const principais = itens.slice(0, max);
+  const canonica = [...principais].sort((a, b) => ordemCategoria(a.categoria) - ordemCategoria(b.categoria));
+  const mapa = new Map(canonica.map((c, i) => [c.categoria, `var(--cat-${i + 1})`]));
+
+  const series = principais.map((c) => ({ ...c, cor: mapa.get(c.categoria) }));
+  const resto = itens.slice(max);
+  if (resto.length) {
+    const total = itens.reduce((s, c) => s + c.valor, 0);
+    const valor = resto.reduce((s, c) => s + c.valor, 0);
+    series.push({
+      categoria: 'Outras', valor, cor: 'var(--cat-outras)', agrupada: true,
+      quantidade: resto.reduce((s, c) => s + (c.quantidade || 0), 0),
+      participacao: total > 0 ? valor / total : 0,
+      dentro: resto.map((c) => c.categoria),
+    });
+  }
+  return { series, cor: (categoria) => mapa.get(categoria) || 'var(--cat-outras)' };
+}
+
+/**
+ * Barra de bullet: o preenchimento é o REALIZADO, a marca vertical é o
+ * PLANEJADO. Uma barra que passa da marca estourou o orçamento — dá para ler
+ * sem legenda, e sem empilhar duas barras que viram um borrão.
+ */
+export const barraBullet = (realizado, planejado, corBarra) => {
+  const teto = Math.max(realizado, planejado) * 1.12 || 1;
+  const estourou = planejado > 0 && realizado > planejado;
+  return `<div style="position:relative;height:10px;margin:2px 0">
+    <div style="position:absolute;inset:0;border-radius:5px;background:var(--bg-2)"></div>
+    <div class="bar-fill" style="position:absolute;top:0;left:0;height:10px;width:${Math.min(100, realizado / teto * 100)}%;border-radius:5px;background:${estourou ? cor('red') : corBarra}"></div>
+    ${planejado > 0 ? `<div style="position:absolute;top:-3px;left:${Math.min(100, planejado / teto * 100)}%;width:2px;height:16px;border-radius:1px;background:var(--text)"></div>` : ''}
+  </div>`;
+};

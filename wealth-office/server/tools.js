@@ -8,6 +8,7 @@
 import {
   panorama, avaliarCompra, projetar, simularPlano, diagnostico,
   fluxo, patrimonio, reserva, mesesAte, mesLabel, somaMeses, mesAtual,
+  resumoMes, planejadoVsRealizado, tendenciaGastos,
 } from '../shared/engine.js';
 
 /* ------------------------------------------------------ taxas de mercado --- */
@@ -125,6 +126,18 @@ export const definicoesDeFerramentas = [
     },
   },
   {
+    name: 'resumo_de_gastos',
+    description:
+      'Analisa os gastos REALIZADOS de um mês a partir dos lançamentos que o usuário registrou: total por categoria, comparação com o orçamento planejado, gasto em categorias que não estavam previstas, e desvio de cada categoria frente à média dos meses anteriores. Use quando a pergunta for sobre gastos, desperdício, onde o dinheiro está indo ou por que o mês fechou diferente do previsto. Se o usuário não registrou lançamentos, a ferramenta avisa — nesse caso não invente hábitos de consumo.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        mes: { type: 'string', description: "Mês no formato AAAA-MM. Omita para o mês corrente." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'taxas_de_mercado',
     description:
       'Consulta as taxas oficiais brasileiras em tempo real no Banco Central: Selic meta, CDI, IPCA acumulado em 12 meses e o juro real resultante. Use antes de opinar sobre rentabilidade, sobre onde alocar ou sobre se um investimento está bom, para ancorar a recomendação na realidade do mercado.',
@@ -225,6 +238,41 @@ export async function executarFerramenta(nome, entrada, dados) {
         concluiEm: Number.isFinite(n) ? mesLabel(somaMeses(mesAtual(), n)) : 'inalcançável com esse aporte',
         anosNecessarios: Number.isFinite(n) ? Number((n / 12).toFixed(1)) : null,
         rentabilidadeAAUsada: rAA,
+      };
+    }
+
+    case 'resumo_de_gastos': {
+      const mes = /^\d{4}-\d{2}$/.test(entrada.mes || '') ? entrada.mes : mesAtual();
+      const r = resumoMes(dados, mes);
+      if (!r.quantidade) {
+        return {
+          mes: mesLabel(mes),
+          semDados: true,
+          aviso: 'O usuário não registrou nenhum lançamento neste mês. Não há dados de gasto realizado — diga isso e trabalhe apenas com o orçamento planejado, sem supor hábitos de consumo.',
+          orcamentoPlanejado: { receita: fluxo(dados, mes).receita, saidas: fluxo(dados, mes).saidas },
+        };
+      }
+      const cmp = planejadoVsRealizado(dados, mes);
+      const t = tendenciaGastos(dados, { ate: mes });
+      return {
+        mes: mesLabel(mes),
+        aviso: mes === mesAtual() ? 'O mês corrente pode estar incompleto — o usuário ainda vai registrar lançamentos.' : undefined,
+        realizado: { entradas: r.entradas, saidas: r.saidas, saldo: r.saldo, lancamentos: r.quantidade },
+        planejado: cmp.planejado,
+        desvio: cmp.desvio,
+        gastoForaDoOrcamento: cmp.naoOrcado,
+        porCategoria: cmp.linhas.map((l) => ({
+          categoria: l.categoria, planejado: l.planejado, realizado: l.realizado,
+          desvio: l.desvio, foraDoOrcamento: l.naoOrcada,
+        })),
+        historico: {
+          mesesComDados: t.mesesComDados,
+          mediaMensalDeSaidas: t.mediaSaidas,
+          serie: t.serie.map((x) => ({ mes: mesLabel(x.mes), saidas: x.saidas, entradas: x.entradas })),
+          categoriasAcimaDaMedia: t.desvios
+            .filter((x) => x.desvioPct > 0.2)
+            .map((x) => ({ categoria: x.categoria, valor: x.valor, media: x.media, acimaEmPct: Math.round(x.desvioPct * 100) })),
+        },
       };
     }
 

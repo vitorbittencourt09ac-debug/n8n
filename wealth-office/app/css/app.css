@@ -9,6 +9,13 @@
   --font-ui:'Schibsted Grotesk',system-ui,-apple-system,sans-serif;
   --font-mono:'IBM Plex Mono',ui-monospace,monospace;
   --ease:cubic-bezier(.4,0,.2,1);
+  /* Paleta categórica — ordem fixa, validada para daltonismo (protan/deutan)
+     contra a superfície #121d18. Não contém vermelho nem verde: nesta
+     interface essas duas cores querem dizer "estourou" e "dentro do plano",
+     e uma categoria não pode parecer um veredito. O laranja também ficou de
+     fora: perto demais do vermelho de alerta para conviver com ele. */
+  --cat-1:#3987e5; --cat-2:#199e70; --cat-3:#c98500;
+  --cat-4:#d55181; --cat-5:#9085e9; --cat-outras:#7e8d87;
   color-scheme:dark;
 }
 [data-theme="light"]{
@@ -19,6 +26,9 @@
   --red:#bd533c; --yellow:#a87d20;
   --green-soft:rgba(29,133,91,.10); --teal-soft:rgba(46,107,122,.10);
   --gold-soft:rgba(154,122,54,.12); --red-soft:rgba(189,83,60,.12); --yellow-soft:rgba(168,125,32,.12);
+  /* Mesmas famílias de cor, degraus próprios para a superfície branca. */
+  --cat-1:#2a78d6; --cat-2:#1baf7a; --cat-3:#eda100;
+  --cat-4:#e87ba4; --cat-5:#4a3aa7; --cat-outras:#6f7d77;
   color-scheme:light;
 }
 

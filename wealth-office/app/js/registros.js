@@ -5,7 +5,7 @@
 
 import { getDados, mutar, novoId } from './store.js';
 import { abrirFormulario } from './forms.js';
-import { CLASSES } from '../../shared/engine.js';
+import { CLASSES, CATEGORIAS } from '../../shared/engine.js';
 
 const opcoesClasse = Object.entries(CLASSES).map(([valor, c]) => ({ valor, label: c.label }));
 const opcoesConta = () => [{ valor: '', label: '— sem conta —' }, ...(getDados().contas || []).map((c) => ({ valor: c.id, label: c.nome }))];
@@ -157,6 +157,37 @@ export function formConta(id) {
   });
 }
 
+/* ----------------------------------------------------------- lançamento --- */
+
+const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export function formTransacao(id) {
+  const item = (getDados().transacoes || []).find((x) => x.id === id)
+    || { data: hojeISO(), tipo: 'saida', categoria: 'Alimentação' };
+  abrirFormulario({
+    titulo: id ? 'Editar lançamento' : 'Novo lançamento',
+    subtitulo: 'O que entrou ou saiu de fato. Isto não substitui suas despesas recorrentes — complementa.',
+    valores: item,
+    campos: [
+      { chave: 'descricao', label: 'Descrição', tipo: 'texto', obrigatorio: true, placeholder: 'Ex.: Mercado, Uber, Almoço' },
+      { chave: 'valor', label: 'Valor', tipo: 'numero', prefixo: 'R$', obrigatorio: true, min: 0 },
+      { chave: 'data', label: 'Data', tipo: 'data', obrigatorio: true },
+      { chave: 'tipo', label: 'Tipo', tipo: 'select', opcoes: [
+        { valor: 'saida', label: 'Saída — dinheiro que saiu' },
+        { valor: 'entrada', label: 'Entrada — dinheiro que entrou' },
+      ] },
+      { chave: 'categoria', label: 'Categoria', tipo: 'select', opcoes: CATEGORIAS.map((c) => ({ valor: c, label: c })) },
+      { chave: 'contaId', label: 'Conta', tipo: 'select', opcoes: opcoesConta() },
+      { chave: 'observacao', label: 'Observação', tipo: 'texto', placeholder: 'opcional' },
+    ],
+    aoSalvar: (v) => gravar('transacoes', 't', v),
+    aoExcluir: id ? () => remover('transacoes', id) : null,
+  });
+}
+
 /* ------------------------------------------------------------ premissas --- */
 
 export function formPremissas() {
@@ -187,5 +218,5 @@ export function formPremissas() {
 /** Roteia data-acao="edit-xxx:id" e "add-xxx" para o formulário certo. */
 export const FORMULARIOS = {
   renda: formRenda, despesa: formDespesa, ativo: formAtivo,
-  passivo: formPassivo, meta: formMeta, conta: formConta,
+  passivo: formPassivo, meta: formMeta, conta: formConta, transacao: formTransacao,
 };
