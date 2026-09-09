@@ -1,0 +1,15 @@
+{
+  "name": "wealth-office",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Sistema de gestão patrimonial pessoal com assessor de IA",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.70.0"
+  }
+}
